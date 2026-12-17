@@ -1,0 +1,17 @@
+{
+  "upstream": "https://github.com/KQM-git/kqmsim.git",
+  "branch": "develop",
+  "include": [
+    "cmd/wasm/",
+    "internal/artifacts/",
+    "internal/characters/",
+    "internal/frames/",
+    "internal/template/",
+    "internal/tests/",
+    "internal/weapons/",
+    "pkg/",
+    "go.mod",
+    "go.sum"
+  ],
+  "preserve": []
+}

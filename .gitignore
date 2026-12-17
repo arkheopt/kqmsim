@@ -23,6 +23,12 @@ internal/characters/replace.txt
 cmd/gcsim/gcsim
 !release-notes.txt
 .env
+# Local Vercel project settings and deployment notes
+.vercel/
+.vercelignore
+vercel.json
+vercel.ts
+*[Vv][Ee][Rr][Cc][Ee][Ll]*.md
 .envrc
 .direnv/
 **/protos_gen
