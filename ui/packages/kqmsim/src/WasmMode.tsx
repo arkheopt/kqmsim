@@ -10,19 +10,13 @@ const maxWorkers = 30;
 
 let exec: WasmExecutor | undefined;
 
-function wasmLocation() {
-	return import.meta.env.PROD
-		? `/api/wasm/${import.meta.env.VITE_GIT_COMMIT_HASH}.wasm`
-		: "/main.wasm";
-}
-
 const WasmMode = ({ children }: { children: ReactNode }) => {
 	const { t } = useTranslation();
 	const [workers, setWorkers] = useLocalStorage<number>("wasm-num-workers", 3);
 
 	const supplier = useRef<ExecutorSupplier<WasmExecutor>>(() => {
 		if (exec == null) {
-			exec = new WasmExecutor(wasmLocation());
+			exec = new WasmExecutor(import.meta.env.VITE_WASM_URL);
 			exec.setWorkerCount(workers);
 		}
 		return exec;
@@ -35,11 +29,7 @@ const WasmMode = ({ children }: { children: ReactNode }) => {
 	};
 
 	return (
-		<UI
-			exec={supplier.current}
-			gitCommit={import.meta.env.VITE_GIT_COMMIT_HASH}
-			mode={import.meta.env.MODE}
-		>
+		<UI exec={supplier.current}>
 			<Field>
 				<FieldTitle>{t("simple.workers")}</FieldTitle>
 				{children}

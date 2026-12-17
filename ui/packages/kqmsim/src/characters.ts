@@ -4,7 +4,7 @@ import {
 } from "@gcsim/components";
 import type { model } from "@gcsim/types";
 
-export const kqmCharacterNames = {
+export const extraCharacterNames = {
 	alyosha: "Alyosha",
 	linnea: "Linnea",
 	lohen: "Lohen",
@@ -14,7 +14,7 @@ export const kqmCharacterNames = {
 	zibai: "Zibai",
 };
 
-for (const key of Object.keys(kqmCharacterNames)) {
+for (const key of Object.keys(extraCharacterNames)) {
 	if (!characters.includes(key)) characters.push(key);
 }
 

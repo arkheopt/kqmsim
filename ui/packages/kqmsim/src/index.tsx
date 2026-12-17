@@ -2,13 +2,13 @@ import { initI18n } from "@gcsim/localization";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import { kqmCharacterNames } from "./characters";
+import { extraCharacterNames } from "./characters";
 
 initI18n().addResourceBundle(
 	"en",
 	"game",
 	{
-		character_names: kqmCharacterNames,
+		character_names: extraCharacterNames,
 	},
 	true,
 	true,

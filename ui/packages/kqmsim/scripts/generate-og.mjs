@@ -5,7 +5,6 @@ import satori from "satori";
 
 const require = createRequire(import.meta.url);
 const publicDir = new URL("../public/", import.meta.url);
-const logo = await readFile(new URL("kqm-logo.png", publicDir));
 const font = await readFile(
 	require.resolve("@fontsource/inter/files/inter-latin-600-normal.woff"),
 );
@@ -14,7 +13,7 @@ const box = (style, children) => ({
 	props: { style: { display: "flex", ...style }, children },
 });
 
-// Add a card here to reuse the same layout, logo, and export settings.
+// Add a card here to reuse the same layout and export settings.
 const cards = [
 	{
 		name: "site",
@@ -36,7 +35,7 @@ for (const card of cards) {
 			{
 				width: "100%",
 				height: "100%",
-				background: "#232024",
+				background: "#091221",
 				color: "#ffffff",
 				fontFamily: "Inter",
 				padding: "54px 64px",
@@ -51,27 +50,16 @@ for (const card of cards) {
 						top: -160,
 						width: 650,
 						height: 900,
-						border: "1px solid #66576e",
+						border: "1px solid #405d78",
 						borderRadius: 320,
 						transform: "rotate(28deg)",
-						background: "linear-gradient(135deg, #423745, #232024)",
+						background: "linear-gradient(135deg, #103c46, #091221)",
 					},
 					[],
 				),
-				box({ alignItems: "center", gap: 22 }, [
-					{
-						type: "img",
-						props: {
-							src: `data:image/png;base64,${logo.toString("base64")}`,
-							width: 76,
-							height: 76,
-							style: { objectFit: "contain" },
-						},
-					},
-					box({ fontSize: 38 }, "KQM Sim"),
-				]),
+				box({ fontSize: 38 }, "Arkhe Sim"),
 				box(
-					{ marginTop: 48, fontSize: 17, letterSpacing: 4, color: "#dab2f9" },
+					{ marginTop: 48, fontSize: 17, letterSpacing: 4, color: "#46e3cd" },
 					card.label,
 				),
 				box(
@@ -85,7 +73,7 @@ for (const card of cards) {
 					card.title,
 				),
 				box(
-					{ marginTop: 24, fontSize: 24, color: "#d1c6d8" },
+					{ marginTop: 24, fontSize: 24, color: "#c0d3e8" },
 					card.description,
 				),
 				box(
@@ -93,13 +81,13 @@ for (const card of cards) {
 						marginTop: "auto",
 						justifyContent: "space-between",
 						alignItems: "center",
-						borderTop: "1px solid #66576e",
+						borderTop: "1px solid #405d78",
 						paddingTop: 22,
 						fontSize: 18,
 					},
 					[
-						box({ color: "#dab2f9" }, "THEORYCRAFTING IN ACTION"),
-						box({}, "sim.kqm.gg"),
+						box({ color: "#46e3cd" }, "THEORYCRAFTING IN ACTION"),
+						box({}, "Arkhe Sim"),
 					],
 				),
 			],
@@ -115,4 +103,4 @@ for (const card of cards) {
 		new Resvg(svg).render().asPng(),
 	);
 }
-console.log("Generated KQM Sim social images (1200 × 630).");
+console.log("Generated Arkhe Sim social images (1200 × 630).");

@@ -35,26 +35,19 @@ const App = () => {
 	return (
 		<>
 			<Toaster position="top-right" theme="dark" />
-			<header className="kqm-header">
-				<a href="https://keqingmains.com">
-					<img src="/kqm-logo.png" alt="KQM" width="48" height="48" />
+			<header className="sim-header">
+				<a href="/" className="sim-title">
+					Arkhe Sim
 				</a>
-				<a href="/" className="kqm-title">
-					KQM Sim
-				</a>
-				<nav aria-label="KQM sites">
-					<a href="https://db.kqm.gg">Database</a>
-					<a href="https://db.kqm.gg/submit">Submit a simulation</a>
-				</nav>
 			</header>
 			{serverMode ? (
 				<ServerMode>{children}</ServerMode>
 			) : (
 				<WasmMode>{children}</WasmMode>
 			)}
-			<footer className="kqm-footer">
-				KQM Sim is based on gcsim.{" "}
-				<a href="https://github.com/KQM-git/kqmsim">Source code (AGPL-3.0)</a>
+			<footer className="sim-footer">
+				Arkhe Sim is based on gcsim.{" "}
+				<a href="https://github.com/arkheopt/kqmsim">Source code (AGPL-3.0)</a>
 			</footer>
 		</>
 	);

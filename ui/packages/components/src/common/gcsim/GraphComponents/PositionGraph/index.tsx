@@ -56,6 +56,8 @@ export default ({
 		tooltip.hideTooltip,
 	);
 
+	if (size <= 0) return null;
+
 	if (enemies == null || data.length === 0) {
 		return <NoData />;
 	}

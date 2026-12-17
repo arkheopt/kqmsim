@@ -128,6 +128,8 @@ const Graph = ({
 		bucketSize,
 	);
 
+	if (xMax <= 0 || yMax <= 0) return null;
+
 	if (input == null || data.length === 0) {
 		return <NoData />;
 	}

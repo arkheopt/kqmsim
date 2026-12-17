@@ -42,11 +42,7 @@ const ServerMode = ({ children }: { children: ReactNode }) => {
 	});
 
 	return (
-		<UI
-			exec={supplier.current}
-			gitCommit={import.meta.env.VITE_GIT_COMMIT_HASH}
-			mode={import.meta.env.MODE}
-		>
+		<UI exec={supplier.current}>
 			<Field>
 				<FieldTitle>{t("simple.workers")}</FieldTitle>
 				{children}
