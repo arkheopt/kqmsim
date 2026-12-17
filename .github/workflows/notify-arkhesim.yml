@@ -1,0 +1,27 @@
+name: Notify Arkhe Sim
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.repository == 'arkheopt/kqmsim' && github.ref == 'refs/heads/develop' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request deployment sync
+        env:
+          GH_TOKEN: ${{ secrets.ARKHESIM_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set ARKHESIM_DISPATCH_TOKEN in the fork's Actions secrets, then rerun this workflow."
+            exit 1
+          fi
+          gh api --method POST --silent \
+            repos/arkheopt/arkhesim/actions/workflows/sync-fork.yml/dispatches \
+            -f ref=develop
+          echo "Sync requested. Check the Sync from fork run in Arkhe Sim." >> "$GITHUB_STEP_SUMMARY"
