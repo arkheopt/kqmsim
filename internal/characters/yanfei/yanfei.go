@@ -6,6 +6,7 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/action"
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/event"
+	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
 )
@@ -15,6 +16,7 @@ type char struct {
 	maxTags           int
 	sealStamReduction float64
 	sealCount         int
+	sealedVerdict     bool
 	burstBuff         []float64
 	a1Buff            []float64
 	hasAccord         bool
@@ -66,10 +68,7 @@ func (c *char) Init() error {
 
 func (c *char) ActionStam(a action.Action, p map[string]int) float64 {
 	if a == action.ActionCharge {
-		if !c.StatusIsActive(sealBuffKey) {
-			c.sealCount = 0
-		}
-		return 50 * (1 - c.sealStamReduction*float64(c.sealCount))
+		return 50 * (1 - c.sealStamReduction*float64(c.seals()))
 	}
 	return c.Character.ActionStam(a, p)
 }
@@ -79,14 +78,14 @@ func (c *char) onExitField() {
 	c.Core.Events.Subscribe(event.OnCharacterSwap, func(_ ...any) {
 		c.sealCount = 0
 		c.DeleteStatus(sealBuffKey)
-		c.Core.Status.Delete("yanfeiburst")
+		c.DeleteStatus(burstBuffKey)
 	}, "yanfei-exit")
 }
 
 func (c *char) Condition(fields []string) (any, error) {
 	switch fields[0] {
 	case "seal-count":
-		return c.sealCount, nil
+		return c.seals(), nil
 	default:
 		return c.Character.Condition(fields)
 	}
@@ -97,4 +96,25 @@ func (c *char) AnimationStartDelay(k info.AnimationDelayKey) int {
 		return 4
 	}
 	return c.Character.AnimationStartDelay(k)
+}
+
+func (c *char) seals() int {
+	if !c.StatusIsActive(sealBuffKey) {
+		return 0
+	}
+	return c.sealCount
+}
+
+func (c *char) gainSeals(amount int) {
+	current := c.seals()
+	if current == 0 && amount == 1 && c.hasC6Enlightened() {
+		amount++
+	}
+	c.sealCount = min(current+amount, c.maxTags)
+	c.AddStatus(sealBuffKey, 600, true)
+	if c.hasAccord && c.sealCount == c.maxTags {
+		c.sealedVerdict = true
+	}
+	c.Core.Log.NewEvent("yanfei gained seals", glog.LogCharacterEvent, c.Index()).
+		Write("current_seals", c.sealCount)
 }

@@ -528,7 +528,7 @@ func setupGrandAccord(core *core.Core) {
 			if !char.Enlightened.Complementary(c.Enlightened) {
 				continue
 			}
-			if !char.StatusIsActive(grandAccordCastKey) {
+			if !c.StatusIsActive(grandAccordCastKey) {
 				continue
 			}
 			found = true

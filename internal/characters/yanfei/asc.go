@@ -31,7 +31,7 @@ func (c *char) a1(stacks int) {
 // When Yanfei's Charged Attack deals a CRIT Hit to opponents,
 // she will deal an additional instance of AoE Pyro DMG equal to 80% of her ATK.
 // This DMG counts as Charged Attack DMG.
-func (c *char) makeA4CB() info.AttackCBFunc {
+func (c *char) makeA4CB(bonus chargeBonus) info.AttackCBFunc {
 	if c.Base.Ascension < 4 {
 		return nil
 	}
@@ -68,7 +68,10 @@ func (c *char) makeA4CB() info.AttackCBFunc {
 		if c.hasAccord {
 			ai.Mult *= 2.4
 		}
-		c.Core.QueueAttack(ai, combat.NewCircleHitOnTarget(trg, nil, 3.5), 10, 10)
+		pattern := combat.NewCircleHitOnTarget(trg, nil, 3.5)
+		c.Core.Tasks.Add(func() {
+			c.Core.QueueAttackWithSnap(ai, bonus.apply(c.Snapshot(&ai)), pattern, 0)
+		}, 10)
 	}
 }
 

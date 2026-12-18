@@ -6,7 +6,6 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/attacks"
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
-	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
 	"github.com/genshinsim/gcsim/pkg/modifier"
@@ -49,13 +48,7 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		if done {
 			return
 		}
-		// Create max seals on hit
-		if c.sealCount < c.maxTags {
-			c.sealCount = c.maxTags
-		}
-		c.AddStatus(sealBuffKey, 600, true)
-		c.Core.Log.NewEvent("yanfei gained max seals", glog.LogCharacterEvent, c.Index()).
-			Write("current_seals", c.sealCount)
+		c.gainSeals(c.maxTags)
 		done = true
 	}
 
@@ -97,30 +90,12 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 	}, nil
 }
 
-// Recurring task to add seals every second while burst is up
-
-// Enhanced C6:
-// Yanfei can hold 1 additional maximum Scarlet Seal.
-// If she does not have any Scarlet Seals, when she hits an opponent with a Normal Attack
-// or when the Brilliance effect grants her a Scarlet Seal, she will gain an additional Scarlet Seal.
 func (c *char) burstAddSealHook() func() {
 	return func() {
 		if !c.StatusIsActive(burstBuffKey) {
 			return
 		}
-		if c.sealCount < c.maxTags {
-			if c.sealCount == 0 && c.hasC6Enlightened() {
-				c.sealCount += 2
-				c.Core.Log.NewEvent("yanfei gained 2 seals from C6 on Brilliance", glog.LogCharacterEvent, c.Index()).
-					Write("current_seals", c.sealCount)
-			} else {
-				c.sealCount++
-				c.Core.Log.NewEvent("yanfei gained seal from Brilliance", glog.LogCharacterEvent, c.Index()).
-					Write("current_seals", c.sealCount)
-			}
-		}
-
-		c.AddStatus(sealBuffKey, 600, true)
+		c.gainSeals(1)
 		c.Core.Tasks.Add(c.burstAddSealHook(), 60)
 	}
 }

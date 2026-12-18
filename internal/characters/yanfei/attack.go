@@ -8,7 +8,6 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/attacks"
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
-	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 )
 
@@ -44,10 +43,6 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 
 	done := false
 
-	// Enhanced C6:
-	// Yanfei can hold 1 additional maximum Scarlet Seal.
-	// If she does not have any Scarlet Seals, when she hits an opponent with a Normal Attack
-	// or when the Brilliance effect grants her a Scarlet Seal, she will gain an additional Scarlet Seal.
 	addSeal := func(a info.AttackCB) {
 		if a.Target.Type() != info.TargettableEnemy {
 			return
@@ -59,19 +54,7 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 		if done {
 			return
 		}
-		if c.sealCount < c.maxTags {
-			if c.sealCount == 0 && c.hasC6Enlightened() {
-				c.sealCount += 2
-				c.Core.Log.NewEvent("yanfei gained 2 seals from C6 on normal", glog.LogCharacterEvent, c.Index()).
-					Write("current_seals", c.sealCount)
-			} else {
-				c.sealCount++
-				c.Core.Log.NewEvent("yanfei gained a seal from normal attack", glog.LogCharacterEvent, c.Index()).
-					Write("current_seals", c.sealCount)
-			}
-		}
-
-		c.AddStatus(sealBuffKey, 600, true)
+		c.gainSeals(1)
 		done = true
 	}
 

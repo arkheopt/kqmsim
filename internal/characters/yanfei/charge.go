@@ -29,13 +29,15 @@ func init() {
 
 // Charge attack function - handles seal use
 func (c *char) ChargeAttack(p map[string]int) (action.Info, error) {
-	// check for seal stacks
-	if !c.StatusIsActive(sealBuffKey) {
-		c.sealCount = 0
+	consumed := c.seals()
+	bonus := chargeBonus{verdict: c.sealedVerdict}
+	if c.hasC6Enlightened() {
+		bonus.crit = 0.05 * float64(consumed)
 	}
-
-	// apply a1
-	c.a1(c.sealCount)
+	c.sealedVerdict = false
+	c.sealCount = 0
+	c.DeleteStatus(sealBuffKey)
+	c.a1(consumed)
 
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(),
@@ -47,7 +49,7 @@ func (c *char) ChargeAttack(p map[string]int) (action.Info, error) {
 		PoiseDMG:   80,
 		Element:    attributes.Pyro,
 		Durability: 25,
-		Mult:       charge[c.sealCount][c.TalentLvlAttack()],
+		Mult:       charge[consumed][c.TalentLvlAttack()],
 	}
 	if c.hasAccord {
 		ai.Mult *= 2.4
@@ -58,39 +60,21 @@ func (c *char) ChargeAttack(p map[string]int) (action.Info, error) {
 	if c.Core.Player.CurrentState() == action.Idle || c.Core.Player.CurrentState() == action.SwapState {
 		windup = 0
 	}
-	radius := chargeRadius[c.sealCount]
+	radius := chargeRadius[consumed]
 	// TODO: Not sure of snapshot timing
 	c.QueueCharTask(func() {
-		snap := c.Snapshot(&ai)
-		if c.hasAccord {
-			if c.sealCount == c.maxTags {
-				snap.Stats[attributes.PyroP] += 0.2
-			}
-		}
-
-		// Enhanced C6:
-		// Additionally, each Scarlet Seal consumed will increase this Charged Attack's CRIT Rate by 5%.
-		if c.hasC6Enlightened() {
-			snap.Stats[attributes.CR] += 0.05 * float64(c.sealCount)
-		}
-
+		snap := bonus.apply(c.Snapshot(&ai))
 		c.Core.QueueAttackWithSnap(
 			ai,
 			snap,
 			combat.NewCircleHitOnTarget(c.Core.Combat.PrimaryTarget(), nil, radius),
 			0,
-			c.makeA4CB(),
+			c.makeA4CB(bonus),
 		)
 	}, chargeHitmark-windup)
 
 	c.Core.Log.NewEvent("yanfei charge attack consumed seals", glog.LogCharacterEvent, c.Index()).
-		Write("current_seals", c.sealCount)
-
-	// Clear the seals next frame just in case for some reason we call stam check late
-	c.Core.Tasks.Add(func() {
-		c.sealCount = 0
-		c.DeleteStatus(sealBuffKey)
-	}, 1)
+		Write("current_seals", consumed)
 
 	return action.Info{
 		Frames:          func(next action.Action) int { return chargeFrames[next] - windup },
@@ -98,4 +82,17 @@ func (c *char) ChargeAttack(p map[string]int) (action.Info, error) {
 		CanQueueAfter:   chargeFrames[action.ActionJump] - windup, // earliest cancel is before hitmark
 		State:           action.ChargeAttackState,
 	}, nil
+}
+
+type chargeBonus struct {
+	verdict bool
+	crit    float64
+}
+
+func (b chargeBonus) apply(s info.Snapshot) info.Snapshot {
+	if b.verdict {
+		s.Stats[attributes.PyroP] += 0.2
+	}
+	s.Stats[attributes.CR] += b.crit
+	return s
 }

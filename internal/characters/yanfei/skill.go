@@ -6,7 +6,6 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/attacks"
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
-	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 )
 
@@ -37,13 +36,7 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 		if done {
 			return
 		}
-		// Create max seals on hit
-		if c.sealCount < c.maxTags {
-			c.sealCount = c.maxTags
-		}
-		c.AddStatus(sealBuffKey, 600, true)
-		c.Core.Log.NewEvent("yanfei gained max seals", glog.LogCharacterEvent, c.Index()).
-			Write("current_seals", c.sealCount)
+		c.gainSeals(c.maxTags)
 		done = true
 	}
 
