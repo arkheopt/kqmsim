@@ -15,6 +15,8 @@ import (
 	"github.com/genshinsim/gcsim/pkg/gcs/eval"
 	"github.com/genshinsim/gcsim/pkg/gcs/parser"
 	"github.com/genshinsim/gcsim/pkg/model"
+	"github.com/genshinsim/gcsim/pkg/optimization"
+	"github.com/genshinsim/gcsim/pkg/optimization/optstats"
 	"github.com/genshinsim/gcsim/pkg/simulation"
 	"github.com/genshinsim/gcsim/pkg/simulator"
 	"github.com/genshinsim/gcsim/pkg/stats"
@@ -44,6 +46,9 @@ func main() {
 	// Helper Functions (stateless, no init call needed)
 	js.Global().Set("sample", js.FuncOf(doSample))
 	js.Global().Set("validateConfig", js.FuncOf(validateConfig))
+	js.Global().Set("optimizeSubstats", js.FuncOf(optimizeSubstats))
+	js.Global().Set("optimizeParallel", js.FuncOf(optimizeParallel))
+	js.Global().Set("optimizerBatch", js.FuncOf(optimizerBatch))
 
 	// Worker Functions
 	js.Global().Set("initializeWorker", js.FuncOf(initializeWorker))
@@ -58,6 +63,36 @@ func main() {
 }
 
 // static helper functions (stateless)
+
+// optimizeSubstats(config, options, onProgress?) -> JSON with config or error.
+func optimizeSubstats(_ js.Value, args []js.Value) any {
+	return runOptimizer(args, nil)
+}
+
+func runOptimizer(args []js.Value, runner optstats.BatchRunner) (out any) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = errorRecover(r)
+		}
+	}()
+	var progress func(string)
+	if len(args) > 2 && args[2].Type() == js.TypeFunction {
+		progress = func(message string) { args[2].Invoke(message) }
+	}
+	options := ""
+	if len(args) > 1 {
+		options = args[1].String()
+	}
+	config, err := optimization.OptimizeSubstatsWithRunner(args[0].String(), options, progress, runner)
+	if err != nil {
+		return marshal(err)
+	}
+	data, err := json.Marshal(map[string]string{"config": config})
+	if err != nil {
+		return marshal(err)
+	}
+	return string(data)
+}
 
 // sample(cfg: string, seed: string) -> string
 func doSample(this js.Value, args []js.Value) (out interface{}) {

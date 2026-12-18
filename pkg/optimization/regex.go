@@ -5,40 +5,41 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 )
 
 var (
-	regexpLineMainstat = regexp.MustCompile(`(?m)^[a-z]+\s+add\s+stats\s+hp=(4780|3571)\b[^;]*;`)
-	regexpLineSubstat  = regexp.MustCompile(`(?m)^[a-z]+\s+add\s+stats\b[^;]*;.*\n`)
-	regexpLineCharname = regexp.MustCompile(`(?m)^([a-z]+)\s+char\b[^;]*;`)
+	regexpLineMainstat = regexp.MustCompile(`(?m)^[ \t]*([a-z0-9_]+)\s+add\s+stats\s+hp=(4780|3571)\b[^;]*;`)
+	regexpLineSubstat  = regexp.MustCompile(`(?m)^[ \t]*[a-z0-9_]+\s+add\s+stats\b[^;]*;[ \t]*(?:#.*)?(?:\n|$)`)
+	regexpLineCharname = regexp.MustCompile(`(?m)^[ \t]*([a-z0-9_]+)\s+char\b[^;]*;`)
 	regexpLineOptions  = regexp.MustCompile(`([a-z_]+)=([0-9.]+)`)
 )
 
 var errInvalidStats = errors.New("unidentifiable main stats")
 
 func replaceSimOutputForChar(char, src, out string) string {
-	re := regexp.MustCompile(fmt.Sprintf(`(?m)^(%v\s+add\s+stats\b.*)$`, char))
+	re := regexp.MustCompile(fmt.Sprintf(`(?m)^([ \t]*%v\s+add\s+stats\b.*)$`, char))
 	return re.ReplaceAllString(src, fmt.Sprintf("$1\n%v;", out))
 }
 
 func removeSubstatLines(cfg string) (string, error) {
-	if len(regexpLineMainstat.FindAllString(cfg, -1)) != len(regexpLineCharname.FindAllString(cfg, -1)) {
-		return "", errInvalidStats
+	mains := make(map[string]int)
+	for _, match := range regexpLineMainstat.FindAllStringSubmatch(cfg, -1) {
+		mains[match[1]]++
 	}
-
-	clean := cfg
-	errorPrinted := false
-	for _, match := range regexpLineSubstat.FindAllString(cfg, -1) {
-		if regexpLineMainstat.MatchString(match) {
-			continue
+	for _, match := range regexpLineCharname.FindAllStringSubmatch(cfg, -1) {
+		if mains[match[1]] != 1 {
+			return "", fmt.Errorf("%s: %w", match[1], errInvalidStats)
 		}
-
-		clean = strings.ReplaceAll(clean, match, "")
-		errorPrinted = true
 	}
 
-	if errorPrinted {
+	clean := regexpLineSubstat.ReplaceAllStringFunc(cfg, func(match string) string {
+		if regexpLineMainstat.MatchString(match) {
+			return match
+		}
+		return ""
+	})
+
+	if clean != cfg {
 		return clean, errors.New("warning: Config found to have existing substat information. Ignoring")
 	}
 

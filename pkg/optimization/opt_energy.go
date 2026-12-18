@@ -52,13 +52,15 @@ func (stats *SubstatOptimizerDetails) calculateERBaselineHandleFav(i int) {
 // We use the ignore_burst_energy mode to determine how much ER is needed for each character to successfully do the
 // multiple rotations 75% of the time.
 // TODO: Add option for user to set the percentile used for optimization
-func (stats *SubstatOptimizerDetails) optimizeERSubstats() {
-	stats.simcfg.Settings.Iterations = 350
+func (stats *SubstatOptimizerDetails) optimizeERSubstats() error {
+	stats.simcfg.Settings.Iterations = stats.optimizer.samples(350)
 
 	// For now going to ignore Raiden, since typically she won't be running maximum ER subs just to battery. The scaling isn't that strong
 	// From minimum subs (0.1102 ER) to maximum subs (0.6612 ER) she restores 4 more flat energy per rotation.
 	// She starts at 4 liquid so it's +/- 2 flat energy
-	stats.findOptimalERforChars()
+	if err := stats.findOptimalERforChars(); err != nil {
+		return err
+	}
 
 	// Fix ER at previously found values then optimize all other substats
 	stats.optimizer.logger.Info("Initial Calculated ER Liquid Substats by character:")
@@ -71,18 +73,34 @@ func (stats *SubstatOptimizerDetails) optimizeERSubstats() {
 		)
 	}
 	stats.optimizer.logger.Info(output)
+	return nil
 }
 
-func (stats *SubstatOptimizerDetails) findOptimalERforChars() {
+func (stats *SubstatOptimizerDetails) findOptimalERforChars() error {
 	stats.simcfg.Settings.IgnoreBurstEnergy = true
 	// characters start at minimum ER
 	stats.simcfg.Characters = stats.charProfilesERBaseline
 
 	seed := time.Now().UnixNano()
 	a := optstats.NewEnergyAggBuffer(stats.simcfg)
-	_, err := optstats.RunWithConfigCustomStats(context.TODO(), stats.cfg, stats.file, stats.simcfg, stats.gcsl, stats.simopt, seed, optstats.OptimizerERStat, a.Add)
-	if err != nil {
-		stats.optimizer.logger.Fatal(err.Error())
+	if run := stats.optimizer.runner; run != nil {
+		results, err := run(stats.cfg, optstats.NewBatch(stats.simcfg, seed, true))
+		if err != nil {
+			return err
+		}
+		for _, result := range results {
+			for _, sample := range result.Energy {
+				a.Add(sample)
+			}
+		}
+		if len(a.AdditionalErNeeded[0]) != stats.simcfg.Settings.Iterations {
+			return fmt.Errorf("missing energy samples")
+		}
+	} else {
+		_, err := optstats.RunWithConfigCustomStats(context.TODO(), stats.cfg, stats.file, stats.simcfg, stats.gcsl, stats.simopt, seed, optstats.OptimizerERStat, a.Add)
+		if err != nil {
+			return err
+		}
 	}
 	a.Flush()
 	for idxChar := range stats.charProfilesERBaseline {
@@ -111,4 +129,5 @@ func (stats *SubstatOptimizerDetails) findOptimalERforChars() {
 		stats.charProfilesCopy[idxChar].Stats[attributes.ER] += float64(erSubs) * erSubVal
 	}
 	stats.simcfg.Settings.IgnoreBurstEnergy = false
+	return nil
 }

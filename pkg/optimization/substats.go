@@ -8,16 +8,20 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/keys"
 	"github.com/genshinsim/gcsim/pkg/gcs/ast"
+	"github.com/genshinsim/gcsim/pkg/optimization/optstats"
 	"github.com/genshinsim/gcsim/pkg/shortcut"
 	"github.com/genshinsim/gcsim/pkg/simulator"
 	"go.uber.org/zap"
 )
 
 type SubstatOptimizer struct {
+	runner     optstats.BatchRunner
 	logger     *zap.SugaredLogger
 	optionsMap map[string]float64
 	details    *SubstatOptimizerDetails
 	verbose    bool
+	progress   func(string)
+	printLine  func(string)
 }
 
 func NewSubstatOptimizer(optionsMap map[string]float64, sugarLog *zap.SugaredLogger, verbose bool) *SubstatOptimizer {
@@ -26,6 +30,20 @@ func NewSubstatOptimizer(optionsMap map[string]float64, sugarLog *zap.SugaredLog
 	o.logger = sugarLog
 	o.verbose = verbose
 	return &o
+}
+
+// Fast mode uses roughly one fifth of the samples, keeping every search phase.
+func (o *SubstatOptimizer) samples(full int) int {
+	if o.optionsMap["fast"] > 0 {
+		return max(1, full/5)
+	}
+	return full
+}
+
+func (o *SubstatOptimizer) report(message string) {
+	if o.progress != nil {
+		o.progress(message)
+	}
 }
 
 // Substat Optimization strategy is very simplistic right now:
@@ -37,7 +55,7 @@ func NewSubstatOptimizer(optionsMap map[string]float64, sugarLog *zap.SugaredLog
 //   - ER substat values are set in increments of 2 to make the search easier
 //
 // 3) Given ER values, we then optimize the other substats by doing a "gradient descent" (but not really) method
-func (o *SubstatOptimizer) Run(file *ast.File, cfg string, simopt simulator.Options, simcfg *info.ActionList, gcsl ast.Node) {
+func (o *SubstatOptimizer) Run(file *ast.File, cfg string, simopt simulator.Options, simcfg *info.ActionList, gcsl ast.Node) error {
 	simcfg.Settings.Iterations = int(o.optionsMap["sim_iter"])
 	// disable stats collection since optimizer has no use for it
 	simcfg.Settings.CollectStats = []string{""}
@@ -64,21 +82,31 @@ func (o *SubstatOptimizer) Run(file *ast.File, cfg string, simopt simulator.Opti
 	}
 
 	// TODO: Maybe add a configuration to only calculate ER?
-	o.details.optimizeERSubstats()
+	o.report("Estimating energy recharge…")
+	if err := o.details.optimizeERSubstats(); err != nil {
+		return err
+	}
 
 	o.logger.Info("Calculating optimal DMG substat distribution...")
-	debugLogs := o.details.optimizeNonERSubstats()
+	debugLogs, err := o.details.optimizeNonERSubstats()
+	if err != nil {
+		return err
+	}
 	for _, debugLog := range debugLogs {
 		o.logger.Info(debugLog)
 	}
 
 	for i := 0.0; i < o.optionsMap["fine_tune"]; i++ {
 		o.logger.Info("Fine tuning optimal ER vs DMG substat distribution...")
-		debugLogs = o.details.optimizeERAndDMGSubstats()
+		debugLogs, err = o.details.optimizeERAndDMGSubstats()
+		if err != nil {
+			return err
+		}
 		for _, debugLog := range debugLogs {
 			o.logger.Info(debugLog)
 		}
 	}
+	return nil
 }
 
 // Final output
@@ -107,7 +135,9 @@ func (o *SubstatOptimizer) PrettyPrint(output string, statsFinal *SubstatOptimiz
 			}
 		}
 
-		fmt.Println(finalString + ";")
+		if o.printLine != nil {
+			o.printLine(finalString + ";")
+		}
 
 		output = replaceSimOutputForChar(charNames[statsFinal.charProfilesInitial[idxChar].Base.Key], output, finalString)
 	}

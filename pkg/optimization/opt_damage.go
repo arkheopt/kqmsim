@@ -15,23 +15,24 @@ import (
 // with inherent randomness like Widsith or random delays)
 //
 // TODO: Automatically increase iteration count when stddev is very high?
-func (stats *SubstatOptimizerDetails) optimizeNonERSubstats() []string {
-	var (
-		opDebug   []string
-		charDebug []string
-	)
+func (stats *SubstatOptimizerDetails) optimizeNonERSubstats() ([]string, error) {
+	var opDebug []string
 	origIter := stats.simcfg.Settings.Iterations
 	stats.simcfg.Settings.IgnoreBurstEnergy = true
-	stats.simcfg.Settings.Iterations = 25
+	stats.simcfg.Settings.Iterations = stats.optimizer.samples(25)
 	stats.simcfg.Characters = stats.charProfilesCopy
 
 	for idxChar := range stats.charProfilesCopy {
-		charDebug = stats.optimizeNonErSubstatsForChar(idxChar, stats.charProfilesCopy[idxChar])
+		stats.optimizer.report(fmt.Sprintf("Optimizing damage · %s (%d/%d)", stats.charProfilesCopy[idxChar].Base.Key, idxChar+1, len(stats.charProfilesCopy)))
+		charDebug, err := stats.optimizeNonErSubstatsForChar(idxChar, stats.charProfilesCopy[idxChar])
+		if err != nil {
+			return nil, err
+		}
 		opDebug = append(opDebug, charDebug...)
 	}
 	stats.simcfg.Settings.IgnoreBurstEnergy = false
 	stats.simcfg.Settings.Iterations = origIter
-	return opDebug
+	return opDebug, nil
 }
 
 // This calculation starts all the relevant substats at maximum allocated liquid.
@@ -46,7 +47,7 @@ func (stats *SubstatOptimizerDetails) optimizeNonERSubstats() []string {
 func (stats *SubstatOptimizerDetails) optimizeNonErSubstatsForChar(
 	idxChar int,
 	char info.CharacterProfile,
-) []string {
+) ([]string, error) {
 	var opDebug []string
 	opDebug = append(opDebug, fmt.Sprintf("%v", char.Base.Key))
 
@@ -60,6 +61,9 @@ func (stats *SubstatOptimizerDetails) optimizeNonErSubstatsForChar(
 
 	// start from max liquid in all relevant substats
 	for _, substat := range relevantSubstats {
+		if stats.charSubstatLimits[idxChar][substat] < 0 {
+			return nil, fmt.Errorf("%s: the fixed rolls exceed the per-stat cap for %s", char.Base.Key, attributes.StatTypeString[substat])
+		}
 		stats.charProfilesCopy[idxChar].Stats[substat] += float64(stats.charSubstatLimits[idxChar][substat]-stats.charSubstatFinal[idxChar][substat]) *
 			stats.substatValues[substat] * stats.charSubstatRarityMod[idxChar]
 		stats.charSubstatFinal[idxChar][substat] = stats.charSubstatLimits[idxChar][substat]
@@ -78,13 +82,20 @@ func (stats *SubstatOptimizerDetails) optimizeNonErSubstatsForChar(
 		case totalSubs-stats.charTotalLiquidSubstats[idxChar] >= 4:
 			amount = -2
 		}
-		substatGradients := stats.calculateSubstatGradientsForChar(idxChar, relevantSubstats, amount)
+		substatGradients, err := stats.calculateSubstatGradientsForChar(idxChar, relevantSubstats, amount)
+		if err != nil {
+			return nil, err
+		}
 
 		// loops multiple gradients while totalSubs-stats.totalLiquidSubstats >= 25
 		// this should be most correct because the first 5 to 6 substats have 0 effect on dps
 		for ok := true; ok; ok = totalSubs-stats.charTotalLiquidSubstats[idxChar] >= 25 {
+			before := totalSubs
 			allocDebug := stats.allocateSomeSubstatGradientsForChar(idxChar, char, substatGradients, relevantSubstats, amount)
 			totalSubs = stats.getCharSubstatTotal(idxChar)
+			if totalSubs >= before {
+				return nil, fmt.Errorf("%s: insufficient flexible rolls for energy recharge", char.Base.Key)
+			}
 			opDebug = append(opDebug, allocDebug...)
 
 			// filter out substats that are at minimum
@@ -113,5 +124,5 @@ func (stats *SubstatOptimizerDetails) optimizeNonErSubstatsForChar(
 	}
 	opDebug = append(opDebug, PrettyPrintStatsCounts(stats.charSubstatFinal[idxChar]))
 	stats.optimizer.logger.Debug(char.Base.Key, " has relevant substats:", stats.charRelevantSubstats[idxChar])
-	return opDebug
+	return opDebug, nil
 }

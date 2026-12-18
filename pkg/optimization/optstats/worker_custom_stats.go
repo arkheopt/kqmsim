@@ -46,34 +46,13 @@ func (p *PoolCustomStats[T]) worker() {
 	for {
 		select {
 		case job := <-p.QueueCh:
-			// fmt.Printf("got job: %s\n", job.Cfg.PrettyPrint())
-			c, err := simulation.NewCore(job.Seed, false, job.Cfg)
+			result, custom, err := job.run()
 			if err != nil {
 				p.errCh <- err
-				break
+				continue
 			}
-			eval, err := eval.NewEvaluator(job.File, job.Actions, c)
-			if err != nil {
-				p.errCh <- err
-				break
-			}
-			s, err := simulation.New(job.Cfg, eval, c)
-			if err != nil {
-				p.errCh <- err
-				break
-			}
-			t, err := job.Cstat(c)
-			if err != nil {
-				p.errCh <- err
-				break
-			}
-			res, err := s.Run()
-			if err != nil {
-				p.errCh <- err
-				break
-			}
-			p.customCh <- t.Flush(c)
-			p.respCh <- res
+			p.customCh <- custom
+			p.respCh <- result
 
 		case _, ok := <-p.StopCh:
 			if !ok {
@@ -82,4 +61,29 @@ func (p *PoolCustomStats[T]) worker() {
 			}
 		}
 	}
+}
+
+func (job JobCustomStats[T]) run() (stats.Result, T, error) {
+	var zero T
+	c, err := simulation.NewCore(job.Seed, false, job.Cfg)
+	if err != nil {
+		return stats.Result{}, zero, err
+	}
+	evaluator, err := eval.NewEvaluator(job.File, job.Actions, c)
+	if err != nil {
+		return stats.Result{}, zero, err
+	}
+	s, err := simulation.New(job.Cfg, evaluator, c)
+	if err != nil {
+		return stats.Result{}, zero, err
+	}
+	collector, err := job.Cstat(c)
+	if err != nil {
+		return stats.Result{}, zero, err
+	}
+	result, err := s.Run()
+	if err != nil {
+		return stats.Result{}, zero, err
+	}
+	return result, collector.Flush(c), nil
 }

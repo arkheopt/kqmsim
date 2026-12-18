@@ -46,7 +46,6 @@ func RunWithConfigCustomStats[T any](
 	errCh := make(chan error)
 	customCh := make(chan T)
 	pool := WorkerNewWithCustomStats(simcfg.Settings.NumberOfWorkers, respCh, errCh, customCh)
-	pool.StopCh = make(chan bool)
 
 	// spin off a go func that will queue jobs for as long as the total queued < iter
 	// this should block as queue gets full

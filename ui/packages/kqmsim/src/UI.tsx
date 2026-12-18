@@ -28,6 +28,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { teamCharacters } from "./characters";
 import { downloadSample } from "./downloadSample";
+import { SubstatOptimizer } from "./SubstatOptimizer";
 
 export function UI({
 	exec,
@@ -81,13 +82,13 @@ function Workspace({ settings }: { settings: ReactNode }) {
 		);
 	}
 
-	function start() {
+	function start(input: string) {
 		setShare("");
 		setCopied(false);
 		setSample(null);
 		setSeed(null);
 		setSampleError("");
-		run(config);
+		run(input);
 		setTab("results");
 	}
 
@@ -154,11 +155,21 @@ function Workspace({ settings }: { settings: ReactNode }) {
 					showThemeSelector
 					canRun={isReady && isValid && !busy}
 					busy={!isReady || busy}
-					onRun={start}
+					onRun={() => start(config)}
 					settings={
-						<Button variant="outline" onClick={() => setSettingsOpen(true)}>
-							Settings
-						</Button>
+						<div className="flex flex-wrap gap-2">
+							<Button variant="outline" onClick={() => setSettingsOpen(true)}>
+								Settings
+							</Button>
+							<SubstatOptimizer
+								config={config}
+								disabled={busy || !isReady || !config.trim()}
+								onApply={(optimized, simulate) => {
+									setConfig(optimized);
+									if (simulate) start(optimized);
+								}}
+							/>
+						</div>
 					}
 				/>
 			)}

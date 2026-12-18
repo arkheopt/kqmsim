@@ -1,4 +1,4 @@
-@reference "../../tailwind.css";
+@import "../../components/src/index.css";
 @source ".";
 [data-theme="sim"] {
   color-scheme: dark;

@@ -14,7 +14,6 @@ initI18n().addResourceBundle(
 	true,
 );
 
-import "@gcsim/components/src/index.css";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

@@ -2,6 +2,7 @@ package optimization
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"time"
 
@@ -82,33 +83,24 @@ func (stats *SubstatOptimizerDetails) calculateSubstatGradientsForChar(
 	idxChar int,
 	relevantSubstats []attributes.Stat,
 	amount int,
-) []float64 {
+) ([]float64, error) {
 	stats.simcfg.Characters = stats.charProfilesCopy
 
 	seed := time.Now().UnixNano()
-	init := optstats.NewDamageAggBuffer(stats.simcfg)
-	_, err := optstats.RunWithConfigCustomStats(context.TODO(), stats.cfg, stats.file, stats.simcfg, stats.gcsl, stats.simopt, seed, optstats.OptimizerDmgStat, init.Add)
+	initialMean, err := stats.meanDPS(seed)
 	if err != nil {
-		stats.optimizer.logger.Fatal(err.Error())
+		return nil, err
 	}
-	init.Flush()
-	// TODO: Test if median or mean gives better results
-	initialMean := mean(init.ExpectedDps)
 	substatGradients := make([]float64, len(relevantSubstats))
 	// Build "gradient" by substat
 	for idxSubstat, substat := range relevantSubstats {
 		stats.charProfilesCopy[idxChar].Stats[substat] += float64(amount) * stats.substatValues[substat] * stats.charSubstatRarityMod[idxChar]
 
-		stats.simcfg.Characters = stats.charProfilesCopy
-
-		a := optstats.NewDamageAggBuffer(stats.simcfg)
-		_, err := optstats.RunWithConfigCustomStats(context.TODO(), stats.cfg, stats.file, stats.simcfg, stats.gcsl, stats.simopt, seed, optstats.OptimizerDmgStat, a.Add)
+		candidate, err := stats.meanDPS(seed)
 		if err != nil {
-			stats.optimizer.logger.Fatal(err.Error())
+			return nil, err
 		}
-		a.Flush()
-
-		substatGradients[idxSubstat] = mean(a.ExpectedDps) - initialMean
+		substatGradients[idxSubstat] = candidate - initialMean
 		// fixes cases in which fav holders don't get enough crit rate to reliably proc fav (an important example would be fav kazuha)
 		// might give them "too much" cr (= max out liquid cr subs or overcap crit beyond 100%) but that's probably not a big deal
 		if stats.simcfg.Settings.IgnoreBurstEnergy && stats.charWithFavonius[idxChar] && substat == attributes.CR {
@@ -116,7 +108,7 @@ func (stats *SubstatOptimizerDetails) calculateSubstatGradientsForChar(
 		}
 		stats.charProfilesCopy[idxChar].Stats[substat] -= float64(amount) * stats.substatValues[substat] * stats.charSubstatRarityMod[idxChar]
 	}
-	return substatGradients
+	return substatGradients, nil
 }
 
 func (stats *SubstatOptimizerDetails) setInitialSubstats(fixedSubstatCount int) {
@@ -135,4 +127,27 @@ func (stats *SubstatOptimizerDetails) cloneStatsWithFixedAllocations(fixedSubsta
 			stats.charProfilesInitial[i].Stats[idxStat] += float64(fixedSubstatCount) * stat * stats.charSubstatRarityMod[i]
 		}
 	}
+}
+
+func (stats *SubstatOptimizerDetails) meanDPS(seed int64) (float64, error) {
+	a := optstats.NewDamageAggBuffer(stats.simcfg)
+	if run := stats.optimizer.runner; run != nil {
+		results, err := run(stats.cfg, optstats.NewBatch(stats.simcfg, seed, false))
+		if err != nil {
+			return 0, err
+		}
+		for _, result := range results {
+			a.ExpectedDps = append(a.ExpectedDps, result.DPS...)
+		}
+		if len(a.ExpectedDps) != stats.simcfg.Settings.Iterations {
+			return 0, errors.New("missing damage samples")
+		}
+	} else {
+		_, err := optstats.RunWithConfigCustomStats(context.TODO(), stats.cfg, stats.file, stats.simcfg, stats.gcsl, stats.simopt, seed, optstats.OptimizerDmgStat, a.Add)
+		if err != nil {
+			return 0, err
+		}
+	}
+	a.Flush()
+	return mean(a.ExpectedDps), nil
 }

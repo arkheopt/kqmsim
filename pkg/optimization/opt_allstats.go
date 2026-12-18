@@ -8,19 +8,20 @@ import (
 )
 
 // Calculate per-character per-substat "gradients" at initial state using finite differences
-func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstats() []string {
-	var (
-		opDebug   []string
-		charDebug []string
-	)
+func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstats() ([]string, error) {
+	var opDebug []string
 
 	stats.simcfg.Characters = stats.charProfilesCopy
 
 	for idxChar := range stats.charProfilesCopy {
-		charDebug = stats.optimizeERAndDMGSubstatsForChar(idxChar, stats.charProfilesCopy[idxChar])
+		stats.optimizer.report(fmt.Sprintf("Fine-tuning · %s (%d/%d)", stats.charProfilesCopy[idxChar].Base.Key, idxChar+1, len(stats.charProfilesCopy)))
+		charDebug, err := stats.optimizeERAndDMGSubstatsForChar(idxChar, stats.charProfilesCopy[idxChar])
+		if err != nil {
+			return nil, err
+		}
 		opDebug = append(opDebug, charDebug...)
 	}
-	return opDebug
+	return opDebug, nil
 }
 
 // This function assumes that there are now all subs allocated. For every sub of ER we gain, we will lose one sub of damage
@@ -34,7 +35,7 @@ func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstats() []string {
 func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstatsForChar(
 	idxChar int,
 	char info.CharacterProfile,
-) []string {
+) ([]string, error) {
 	var opDebug []string
 	opDebug = append(opDebug, fmt.Sprintf("%v", char.Base.Key))
 
@@ -50,11 +51,17 @@ func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstatsForChar(
 	for stats.charMaxExtraERSubs[idxChar] > 0.0 && stats.charSubstatFinal[idxChar][attributes.ER] < stats.charSubstatLimits[idxChar][attributes.ER] {
 		origIter := stats.simcfg.Settings.Iterations
 		stats.simcfg.Settings.IgnoreBurstEnergy = true
-		stats.simcfg.Settings.Iterations = 25
-		substatGradients := stats.calculateSubstatGradientsForChar(idxChar, relevantSubstats, -1)
+		stats.simcfg.Settings.Iterations = stats.optimizer.samples(25)
+		substatGradients, err := stats.calculateSubstatGradientsForChar(idxChar, relevantSubstats, -1)
+		if err != nil {
+			return nil, err
+		}
 		stats.simcfg.Settings.IgnoreBurstEnergy = false
-		stats.simcfg.Settings.Iterations = 200
-		erGainGradient := stats.calculateSubstatGradientsForChar(idxChar, []attributes.Stat{attributes.ER}, 1)
+		stats.simcfg.Settings.Iterations = stats.optimizer.samples(200)
+		erGainGradient, err := stats.calculateSubstatGradientsForChar(idxChar, []attributes.Stat{attributes.ER}, 1)
+		if err != nil {
+			return nil, err
+		}
 		stats.simcfg.Settings.Iterations = origIter
 		lowestLoss := -999999999999.0
 		lowestSub := attributes.NoStat
@@ -88,11 +95,17 @@ func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstatsForChar(
 	for !addedEr && stats.charSubstatFinal[idxChar][attributes.ER] > 0 {
 		origIter := stats.simcfg.Settings.Iterations
 		stats.simcfg.Settings.IgnoreBurstEnergy = true
-		stats.simcfg.Settings.Iterations = 25
-		substatGradients := stats.calculateSubstatGradientsForChar(idxChar, relevantSubstats, 1)
+		stats.simcfg.Settings.Iterations = stats.optimizer.samples(25)
+		substatGradients, err := stats.calculateSubstatGradientsForChar(idxChar, relevantSubstats, 1)
+		if err != nil {
+			return nil, err
+		}
 		stats.simcfg.Settings.IgnoreBurstEnergy = false
-		stats.simcfg.Settings.Iterations = 100
-		erGainGradient := stats.calculateSubstatGradientsForChar(idxChar, []attributes.Stat{attributes.ER}, -1)
+		stats.simcfg.Settings.Iterations = stats.optimizer.samples(100)
+		erGainGradient, err := stats.calculateSubstatGradientsForChar(idxChar, []attributes.Stat{attributes.ER}, -1)
+		if err != nil {
+			return nil, err
+		}
 		stats.simcfg.Settings.Iterations = origIter
 		largestGain := -999999999999.0
 		largestSub := attributes.NoStat
@@ -118,5 +131,5 @@ func (stats *SubstatOptimizerDetails) optimizeERAndDMGSubstatsForChar(
 	}
 
 	opDebug = append(opDebug, "Final "+PrettyPrintStatsCounts(stats.charSubstatFinal[idxChar]))
-	return opDebug
+	return opDebug, nil
 }
