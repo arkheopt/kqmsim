@@ -23,6 +23,12 @@ func (r *Reactable) TryFreeze(a *info.AttackEvent) bool {
 			return false
 		}
 		consumed = r.triggerFreeze(r.GetAuraDurability(info.ReactionModKeyCryo), a.Info.Durability, a.Info.ActorIndex)
+		if _, enabled := r.core.Flags.Custom[StellarSwirlEnableKey]; enabled && r.FreezeResist < 1 {
+			// Hydro owns Frozen, but Stellar Swirl also needs the Cryo sources it consumed.
+			for i, d := range r.Durability[info.ReactionModKeyCryo] {
+				r.sswFrozenCryo[i] = max(r.sswFrozenCryo[i], 2*min(d, consumed))
+			}
+		}
 		r.reduceMod(info.ReactionModKeyCryo, consumed)
 
 	case attributes.Cryo:

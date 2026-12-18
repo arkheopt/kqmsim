@@ -27,7 +27,8 @@ type Reactable struct {
 	burningSnapshot info.Snapshot
 	burningTickSrc  int
 	// freeze specific
-	FreezeResist float64
+	FreezeResist  float64
+	sswFrozenCryo [info.MaxChars]info.Durability
 	// gcd specific
 	overloadGCD     int
 	shatterGCD      int
@@ -284,6 +285,11 @@ func (r *Reactable) IsBurning() bool {
 }
 
 func (r *Reactable) reduceMod(mod info.ReactionModKey, amt info.Durability) {
+	if mod == info.ReactionModKeyFrozen {
+		for i, d := range r.sswFrozenCryo {
+			r.sswFrozenCryo[i] = max(0, d-amt)
+		}
+	}
 	for i := range r.Durability[mod] {
 		r.Durability[mod][i] -= min(amt, r.Durability[mod][i])
 	}
@@ -293,6 +299,9 @@ func (r *Reactable) reduceMod(mod info.ReactionModKey, amt info.Durability) {
 }
 
 func (r *Reactable) removeMod(mod info.ReactionModKey) {
+	if mod == info.ReactionModKeyFrozen {
+		clear(r.sswFrozenCryo[:])
+	}
 	for i := range r.Durability[mod] {
 		r.Durability[mod][i] = 0
 	}

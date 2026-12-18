@@ -31,7 +31,7 @@ type sswContribution = struct {
 	ae      info.AttackEvent
 }
 
-func (r *Reactable) queueStellarSwirl(charIndex int) {
+func (r *Reactable) queueStellarSwirl(charIndex int, mod info.ReactionModKey) {
 	bonusDur := int(r.core.Flags.Custom[StellarSwirlBonusDurKey])
 	for _, char := range r.core.Player.Chars() {
 		char.AddStatus(SswKey, 8*60+bonusDur, false)
@@ -54,26 +54,16 @@ func (r *Reactable) queueStellarSwirl(charIndex int) {
 	var contribMap [info.MaxChars]bool
 
 	contribMap[charIndex] = true
-	for charInd, dur := range r.Durability[info.ReactionModKeyCryo] {
-		if dur <= info.ZeroDur {
-			continue
+	for i, dur := range r.Durability[mod] {
+		if mod == info.ReactionModKeyFrozen {
+			dur = max(dur, r.sswFrozenCryo[i])
+			if dur <= info.ZeroDur || r.core.Player.ByIndex(i).Base.Element != attributes.Cryo {
+				continue
+			}
 		}
-		contribMap[charInd] = true
-	}
-
-	// TODO: Does it use frozen aura when there is cryo?
-	for charInd, dur := range r.Durability[info.ReactionModKeyFrozen] {
-		if dur <= info.ZeroDur {
-			continue
+		if dur > info.ZeroDur {
+			contribMap[i] = true
 		}
-
-		// Based on testing, only Cryo characters that trigger frozen can contribute
-		// even if a non Cryo character triggers frozen with a cryo attack via Chongyun,
-		// they won't contribute to the reaction
-		if r.core.Player.Chars()[charInd].Base.Element != attributes.Cryo {
-			continue
-		}
-		contribMap[charInd] = true
 	}
 
 	bonusMult := r.core.Flags.Custom[StellarSwirlBonusMultKey]
@@ -208,9 +198,9 @@ func (r *Reactable) tryStellarSwirl(a *info.AttackEvent, mod info.ReactionModKey
 
 	r.core.Events.Emit(event.OnStellarSwirl, r.self, a)
 
-	r.queueStellarSwirl(a.Info.ActorIndex)
+	r.queueStellarSwirl(a.Info.ActorIndex, mod)
 
-	rd := r.reduce(attributes.Cryo, a.Info.Durability, 0.5)
+	rd := r.reduce(mod.Element(), a.Info.Durability, 0.5)
 	a.Info.Durability -= rd
 
 	return true
