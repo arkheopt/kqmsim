@@ -24,12 +24,12 @@ func (c *char) c1() info.AttackCBFunc {
 	done := false
 
 	return func(a info.AttackCB) {
-		e := a.Target.(*enemy.Enemy)
-		if e.Type() != info.TargettableEnemy {
+		e, ok := a.Target.(*enemy.Enemy)
+		if !ok {
 			return
 		}
 		e.AddResistMod(info.ResistMod{
-			Base:  modifier.NewBaseWithHitlag(c1Key, 300),
+			Base:  modifier.NewBaseWithHitlag(c1Key, 360),
 			Ele:   attributes.Cryo,
 			Value: -0.15,
 		})
@@ -56,9 +56,37 @@ func (c *char) c4() {
 					x.RemoveTag(c4Key)
 					return nil
 				}
-				m[attributes.DmgP] = float64(x.GetTag(c4Key)) * 0.05
+				stacks := x.GetTag(c4Key)
+				m[attributes.DmgP] = float64(stacks) * 0.05
+				if c.Enlightened.IsSome() {
+					m[attributes.DmgP] = .05 + .15*float64(stacks-1)
+				}
 				return m
 			},
 		})
 	}
+}
+
+func (c *char) bloomBonus() {
+	m := make([]float64, attributes.EndStatType)
+	m[attributes.DmgP] = .6
+	c.AddAttackMod(character.AttackMod{
+		Base: modifier.NewBase("ganyu-c1-bloom", -1),
+		Amount: func(a *info.AttackEvent, t info.Target) []float64 {
+			if (a.Info.Abil == bloomName || a.Info.Abil == codexName) && c.inField(t) {
+				return m
+			}
+			return nil
+		},
+	})
+}
+
+func (c *char) discernment() {
+	m := make([]float64, attributes.EndStatType)
+	m[attributes.ATKP] = .5
+	c.AddStatMod(character.StatMod{
+		Base:         modifier.NewBaseWithHitlag("ganyu-discernment", 600),
+		AffectedStat: attributes.ATKP,
+		Amount:       func() []float64 { return m },
+	})
 }

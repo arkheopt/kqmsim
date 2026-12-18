@@ -13,6 +13,33 @@ import (
 )
 
 var burstFrames []int
+var giantShower = [...]float64{4.216, 4.5322, 4.8484, 5.27, 5.5862, 5.9024, 6.324, 6.7456, 7.1672, 7.5888, 8.0104, 8.432, 8.959, 9.486, 10.013}
+
+func (c *char) inField(t info.Target) bool {
+	return c.fieldEnd > c.Core.F && t.IsWithinArea(c.field)
+}
+
+func (c *char) a4() {
+	for _, ch := range c.Core.Player.Chars() {
+		m := make([]float64, attributes.EndStatType)
+		m[attributes.CryoP] = .2
+		if ch.Enlightened.IsSome() {
+			for _, stat := range []attributes.Stat{attributes.PyroP, attributes.HydroP, attributes.ElectroP, attributes.CryoP, attributes.AnemoP, attributes.GeoP, attributes.DendroP} {
+				m[stat] += .2
+			}
+		}
+		ch.AddStatMod(character.StatMod{
+			Base:         modifier.NewBase("ganyu-field", -1),
+			AffectedStat: attributes.NoStat,
+			Amount: func() []float64 {
+				if c.inField(c.Core.Combat.Player()) {
+					return m
+				}
+				return nil
+			},
+		})
+	}
+}
 
 const (
 	burstStart   = 122
@@ -39,19 +66,28 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		Durability: 25,
 		Mult:       shower[c.TalentLvlBurst()],
 	}
+	interval := 18
+	if c.Enlightened.IsSome() && c.soloCryo {
+		ai.Abil = "Celestial Shower (Giant Ice Shard)"
+		ai.Mult = giantShower[c.TalentLvlBurst()]
+		ai.PoiseDMG = 80
+		interval = min(c.giantInterval, 900)
+	}
 	snap := c.Snapshot(&ai)
 
 	c.Core.Status.Add("ganyuburst", 15*60+burstStart)
 
 	burstArea := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 10)
-	// a4 related
-	m := make([]float64, attributes.EndStatType)
-	m[attributes.CryoP] = 0.2
-	// tick every 0.3s from burstStart
-	for i := 0; i < 15*60; i += 18 {
-		// c4 related
+	c.Core.Tasks.Add(func() {
+		c.field = burstArea
+		c.fieldEnd = c.Core.F + 900
+	}, burstStart)
+	for i := 0; i < 900; i += interval {
+		shard := ai
+		if c.Enlightened.IsSome() && !c.soloCryo {
+			shard.Mult *= 1 + float64((i/180)*(c.TalentLvlBurst()+1))*.01
+		}
 		c.Core.Tasks.Add(func() {
-			// burst tick
 			enemy := c.Core.Combat.RandomEnemyWithinArea(
 				burstArea,
 				func(e info.Enemy) bool {
@@ -66,11 +102,20 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 				pos = info.CalcRandomPointFromCenter(burstArea.Shape.Pos(), 0.5, 9.5, c.Core.Rand)
 			}
 			// deal dmg after a certain delay
-			c.Core.QueueAttackWithSnap(ai, snap, combat.NewCircleHitOnTarget(pos, nil, 2.5), 8)
+			c.Core.QueueAttackWithSnap(shard, snap, combat.NewCircleHitOnTarget(pos, nil, 2.5), 8)
 
-			// A4:
-			// Celestial Shower grants a 20% Cryo DMG Bonus to active party members in the AoE.
-			if c.Base.Ascension >= 4 && c.Core.Combat.Player().IsWithinArea(burstArea) {
+		}, i+burstStart)
+	}
+	legacyA4 := !c.Enlightened.IsSome() && c.Base.Ascension >= 4
+	m := make([]float64, attributes.EndStatType)
+	m[attributes.CryoP] = .2
+	limit := 5
+	if c.Enlightened.IsSome() {
+		limit = 4
+	}
+	for i := 0; i < 900 && (legacyA4 || c.Base.Cons >= 4); i += 18 {
+		c.Core.Tasks.Add(func() {
+			if legacyA4 && c.Core.Combat.Player().IsWithinArea(burstArea) {
 				active := c.Core.Player.ActiveChar()
 				active.AddStatMod(character.StatMod{
 					Base:         modifier.NewBaseWithHitlag("ganyu-field", 60),
@@ -87,9 +132,13 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 				// c4 lingers for 3s
 				increase := i%180 == 0
 				for _, e := range enemies {
+					fresh := !e.StatusIsActive(c4Key)
+					if fresh {
+						e.RemoveTag(c4Key)
+					}
 					e.AddStatus(c4Key, c4Dur, true)
-					if increase {
-						c4Stacks := min(e.GetTag(c4Key)+1, 5)
+					if fresh || increase {
+						c4Stacks := min(e.GetTag(c4Key)+1, limit)
 						e.SetTag(c4Key, c4Stacks)
 						c.Core.Log.NewEvent(c4Key+" tick on enemy", glog.LogCharacterEvent, c.Index()).
 							Write("stacks", c4Stacks).

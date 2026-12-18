@@ -12,6 +12,11 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/info"
 )
 
+const (
+	bloomName = "Frostflake Arrow Bloom"
+	codexName = "Frostflake Arrow Bloom (Sagefrost Codex)"
+)
+
 var aimedFrames [][]int
 
 var aimedHitmarks = []int{15, 74, 103}
@@ -73,7 +78,7 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 		ai.Element = attributes.Physical
 		ai.Mult = aim[c.TalentLvlAttack()]
 	}
-	// TODO: not sure if this works as intended
+
 	skip := 0
 	if c.Core.Status.Duration(c6Key) > 0 && hold == attacks.AimParamLv2 {
 		c.Core.Status.Delete(c6Key)
@@ -92,6 +97,14 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 			ai.Mult = ffa[c.TalentLvlAttack()]
 
 			snap := c.Snapshot(&ai)
+			if skip > 0 && c.hasAccord {
+				snap.Stats[attributes.CD] += .6
+			}
+			enhanced := c.hasAccord && c.soloCryo && c.consumeLotus()
+			extra := c.codexStacks > 0
+			if extra {
+				c.codexStacks--
+			}
 			// A1:
 			// After firing a Frostflake Arrow, the CRIT Rate of subsequent Frostflake Arrows
 			// and their resulting bloom effects is increased by 20% for 5s.
@@ -120,16 +133,20 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 				c1cb,
 			)
 
-			ai.Abil = "Frostflake Arrow Bloom"
+			ai.Abil = bloomName
 			ai.Mult = ffb[c.TalentLvlAttack()]
+			if enhanced {
+				ai.Mult *= 3
+			}
 			ai.HitWeakPoint = false
-			c.Core.QueueAttackWithSnap(
-				ai,
-				snap,
-				combat.NewCircleHitOnTarget(c.Core.Combat.PrimaryTarget(), nil, 5),
-				travel+18, // bloom always hits 18f after the arrow
-				c1cb,
-			)
+			area := combat.NewCircleHitOnTarget(c.Core.Combat.PrimaryTarget(), nil, 5)
+			c.Core.QueueAttackWithSnap(ai, snap, area, travel+18, c1cb)
+			if extra {
+				ai.Abil = codexName
+				ai.Mult = 2 * ffb[c.TalentLvlAttack()]
+				ai.PoiseDMG = 30
+				c.Core.QueueAttackWithSnap(ai, snap, area, travel+18, c1cb)
+			}
 
 			// first shot/bloom do not benefit from a1
 			c.a1Expiry = c.Core.F + 60*5
