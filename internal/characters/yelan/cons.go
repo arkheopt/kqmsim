@@ -64,18 +64,16 @@ func (c *char) c2Init() {
 		return
 	}
 
-	// TODO: Should there be some kind of lockout for aoe hits?
 	c.Core.Events.Subscribe(event.OnEnemyDamage, func(args ...any) {
-		if _, ok := args[0].(*enemy.Enemy); !ok {
+		if _, ok := args[0].(*enemy.Enemy); !ok || args[2].(float64) <= 0 || !c.StatusIsActive("yelan-a4") {
 			return
 		}
 
 		atk := args[1].(*info.AttackEvent)
-		if !slices.Contains(atk.Info.AdditionalTags, attacks.AttackTagYelanBreakthrough) {
+		if atk.Info.ActorIndex != c.Index() || !slices.Contains(atk.Info.AdditionalTags, attacks.AttackTagYelanBreakthrough) {
 			return
 		}
-		c.c2A4BonusDmg += 0.04
-		c.c2A4BonusDmg = min(c.c2A4BonusDmg, 0.4)
+		c.c2Stacks = min(c.c2Stacks+1, 10)
 	}, "yelan-c2")
 }
 

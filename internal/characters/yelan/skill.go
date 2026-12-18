@@ -9,7 +9,6 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
-	"github.com/genshinsim/gcsim/pkg/enemy"
 	"github.com/genshinsim/gcsim/pkg/modifier"
 )
 
@@ -20,7 +19,6 @@ const (
 	particleICDKey      = "yelan-particle-icd"
 	skillTargetCountTag = "marked"
 	skillHoldDuration   = "hold_length" // not yet implemented
-	skillMarkedTag      = "yelan-skill-marked"
 )
 
 func init() {
@@ -51,109 +49,37 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 		FlatDmg:    skill[c.TalentLvlSkill()] * c.MaxHP(),
 	}
 
-	// clear all existing tags
-	for _, t := range c.Core.Combat.Enemies() {
-		if e, ok := t.(*enemy.Enemy); ok {
-			e.SetTag(skillMarkedTag, 0)
-		}
-	}
-
-	if !c.StatusIsActive("yelanc4") {
-		c.c4count = 0
-		c.Core.Log.NewEvent("c4 stacks set to 0", glog.LogCharacterEvent, c.Index())
-	}
-
-	// add a task to loop through targets and mark them
 	marked, ok := p[skillTargetCountTag]
-	// default 1
 	if !ok {
 		marked = 1
 	}
 	c.Core.Tasks.Add(func() {
-		for _, t := range c.Core.Combat.Enemies() {
-			if marked == 0 {
-				break
-			}
-			e, ok := t.(*enemy.Enemy)
-			if !ok {
-				continue
-			}
-			e.SetTag(skillMarkedTag, 1)
-			c.Core.Log.NewEvent("marked by Lifeline", glog.LogCharacterEvent, c.Index()).
-				Write("target", e.Key())
-			marked--
-			c.c4count++
-			if c.Base.Cons >= 4 {
-				c.AddStatus("yelanc4", 25*60, true)
-			}
-		}
-	}, skillHitmark) // TODO: frames for hold e
-
-	// hold := p["hold"]
-
-	cb := func(a info.AttackCB) {
-		if a.Target.Type() != info.TargettableEnemy {
+		targets := c.Core.Combat.Enemies()
+		n := min(marked, len(targets))
+		if n <= 0 {
 			return
 		}
-		// check for breakthrough
-		if c.Core.Rand.Float64() < 0.34 {
-			c.addBreakthrough()
-		}
-		// TODO: icd on this??
-		if c.StatusIsActive(burstKey) {
-			c.summonExquisiteThrow()
-			c.Core.Log.NewEvent("yelan burst on skill", glog.LogCharacterEvent, c.Index())
-		}
-	}
-
-	// add a task to loop through targets and deal damage if marked
-	c.Core.Tasks.Add(func() {
-		for _, t := range c.Core.Combat.Enemies() {
-			e, ok := t.(*enemy.Enemy)
-			if !ok {
-				continue
+		c.applyC4(n)
+		triggered := false
+		cb := func(a info.AttackCB) {
+			if triggered || a.Target.Type() != info.TargettableEnemy {
+				return
 			}
-			if e.GetTag(skillMarkedTag) == 0 {
-				continue
+			triggered = true
+			for range n {
+				if c.Core.Rand.Float64() < .34 {
+					c.addBreakthrough()
+				}
 			}
-			e.SetTag(skillMarkedTag, 0)
-			c.Core.Log.NewEvent("damaging marked target", glog.LogCharacterEvent, c.Index()).
-				Write("target", e.Key())
-			marked--
-			// queueing attack one frame later
-			// TODO: does hold have different attack size? don't think so?
+			if c.StatusIsActive(burstKey) {
+				c.summonExquisiteThrow()
+				c.Core.Log.NewEvent("yelan burst on skill", glog.LogCharacterEvent, c.Index())
+			}
+		}
+		for _, e := range targets[:n] {
 			c.Core.QueueAttack(ai, combat.NewSingleTargetHit(e.Key()), 1, 1, c.particleCB, cb, c.c1OnSkillHitCb)
 		}
-
-		// activate c4 if relevant
-		// TODO: check if this is accurate
-		// Increases all party members' Max HP by 15% for 25s for every opponent marked by Lifeline when the Lifeline explodes.
-		// A maximum increase of 60% Max HP can be attained in this manner.
-		if c.Base.Cons >= 4 && c.c4count > 0 {
-			hppMult := 0.1
-			maxHppMult := 0.4
-			if c.Enlightened == character.EnlightenedYin {
-				hppMult = 0.15
-				maxHppMult = 0.6
-			}
-			m := make([]float64, attributes.EndStatType)
-			m[attributes.HPP] = float64(c.c4count) * hppMult
-			if m[attributes.HPP] > maxHppMult {
-				m[attributes.HPP] = maxHppMult
-			}
-			c.Core.Log.NewEvent("c4 activated", glog.LogCharacterEvent, c.Index()).
-				Write("enemies count", c.c4count)
-			for _, char := range c.Core.Player.Chars() {
-				char.AddStatMod(character.StatMod{
-					Base:         modifier.NewBaseWithHitlag("yelan-c4", 25*60),
-					AffectedStat: attributes.HPP,
-					Amount: func() []float64 {
-						return m
-					},
-				})
-			}
-		}
-	}, skillHitmark) // TODO: frames for e dmg? possibly 5 second after attaching?
+	}, skillHitmark)
 
 	c.SetCDWithDelay(action.ActionSkill, 600, skillHitmark-2)
 
@@ -174,4 +100,27 @@ func (c *char) particleCB(a info.AttackCB) {
 	}
 	c.AddStatus(particleICDKey, 0.3*60, true)
 	c.Core.QueueParticle(c.Base.Key.String(), 4, attributes.Hydro, c.ParticleDelay) // TODO: this used to be 82?
+}
+
+func (c *char) applyC4(n int) {
+	if c.Base.Cons < 4 {
+		return
+	}
+	if !c.StatusIsActive(c4Key) {
+		c.c4count = 0
+	}
+	c.c4count = min(c.c4count+n, 4)
+	bonus := .10
+	if c.Enlightened.IsSome() {
+		bonus = .15
+	}
+	m := make([]float64, attributes.EndStatType)
+	m[attributes.HPP] = float64(c.c4count) * bonus
+	for _, ch := range c.Core.Player.Chars() {
+		ch.AddStatMod(character.StatMod{
+			Base:         modifier.NewBaseWithHitlag(c4Key, 25*60),
+			AffectedStat: attributes.HPP,
+			Amount:       func() []float64 { return m },
+		})
+	}
 }

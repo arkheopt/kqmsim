@@ -36,39 +36,8 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 		travel = 10
 	}
 
-	if c.Base.Cons >= 6 && c.Core.Status.Duration(c6Status) > 0 {
-		// c6 is default ICD group for some odd reason
-		ai := info.AttackInfo{
-			ActorIndex:     c.Index(),
-			Abil:           breakthroughAbil,
-			AttackTag:      attacks.AttackTagExtra,
-			AdditionalTags: []attacks.AttackTag{attacks.AttackTagYelanBreakthrough},
-			ICDTag:         attacks.ICDTagExtraAttack,
-			ICDGroup:       attacks.ICDGroupDefault,
-			StrikeType:     attacks.StrikeTypePierce,
-			Element:        attributes.Hydro,
-			Durability:     25,
-		}
-		ai.FlatDmg = barb[c.TalentLvlAttack()] * c.MaxHP() * 1.56
-
-		for i := range attack[c.NormalCounter] {
-			c.c6count++
-			if c.c6count >= 5 {
-				c.Core.Status.Delete(c6Status) // delete status after 5 arrows
-			}
-			c.Core.QueueAttack(
-				ai,
-				combat.NewCircleHit(
-					c.Core.Combat.Player(),
-					c.Core.Combat.PrimaryTarget(),
-					nil,
-					4,
-				),
-				attackHitmarks[c.NormalCounter][i],
-				attackHitmarks[c.NormalCounter][i]+travel,
-			)
-		}
-	} else {
+	for i, mult := range attack[c.NormalCounter] {
+		hit := attackHitmarks[c.NormalCounter][i]
 		ai := info.AttackInfo{
 			ActorIndex: c.Index(),
 			Abil:       fmt.Sprintf("Normal %v", c.NormalCounter),
@@ -79,22 +48,24 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 			Element:    attributes.Physical,
 			Durability: 25,
 		}
-
-		for i, mult := range attack[c.NormalCounter] {
+		var area info.AttackPattern
+		if c.Base.Cons >= 6 && c.Core.Status.Duration(c6Status) > 0 {
+			ai.Abil = breakthroughAbil
+			ai.AttackTag = attacks.AttackTagExtra
+			ai.AdditionalTags = []attacks.AttackTag{attacks.AttackTagYelanBreakthrough}
+			ai.ICDTag = attacks.ICDTagExtraAttack
+			ai.Element = attributes.Hydro
+			ai.FlatDmg = barb[c.TalentLvlAttack()] * c.MaxHP() * 1.56
+			area = combat.NewCircleHit(c.Core.Combat.Player(), c.Core.Combat.PrimaryTarget(), nil, 4)
+			c.c6count++
+			if c.c6count == 5 {
+				c.Core.Status.Delete(c6Status)
+			}
+		} else {
 			ai.Mult = mult[c.TalentLvlAttack()]
-			c.Core.QueueAttack(
-				ai,
-				combat.NewBoxHit(
-					c.Core.Combat.Player(),
-					c.Core.Combat.PrimaryTarget(),
-					info.Point{Y: -0.5},
-					0.1,
-					1,
-				),
-				attackHitmarks[c.NormalCounter][i],
-				attackHitmarks[c.NormalCounter][i]+travel,
-			)
+			area = combat.NewBoxHit(c.Core.Combat.Player(), c.Core.Combat.PrimaryTarget(), info.Point{Y: -.5}, .1, 1)
 		}
+		c.Core.QueueAttack(ai, area, hit, hit+travel)
 	}
 
 	defer c.AdvanceNormalIndex()

@@ -142,15 +142,18 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 func (c *char) addBreakthrough() {
 	c.breakthrough = true
 	c.Core.Log.NewEvent("breakthrough state added", glog.LogCharacterEvent, c.Index())
-	c.breakthroughSrc = -1
+	c.breakthroughSrc++
 }
 
 func (c *char) removeBreakthrough() {
 	c.breakthrough = false
 	c.Core.Log.NewEvent("breakthrough state deleted", glog.LogCharacterEvent, c.Index())
-	c.breakthroughSrc = c.Core.F
+	if !c.Enlightened.IsSome() {
+		return
+	}
+	c.breakthroughSrc++
 	src := c.breakthroughSrc
-	c.QueueCharTask(func() {
+	c.Core.Tasks.Add(func() {
 		if src != c.breakthroughSrc {
 			return
 		}

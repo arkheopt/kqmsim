@@ -58,10 +58,9 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		burstHitmark,
 	)
 
-	// TODO: check if we need to add f to this
 	c.Core.Tasks.Add(func() {
 		c.AddStatus(burstKey, 15*60, false)
-		c.a4() // TODO: does this call need to be delayed?
+		c.a4()
 	}, burstHitmark)
 	if c.Base.Cons >= 6 { // C6 passive, lasts 20 seconds
 		c.Core.Status.Add(c6Status, 20*60)
@@ -123,7 +122,7 @@ func (c *char) summonExquisiteThrow() {
 		c.c2icd = c.Core.F + 1.8*60
 
 		if c.hasC2Accord() {
-			ai.Abil = "Exqusite " + breakthroughAbil + " (C2 Accord)"
+			ai.Abil = "Exquisite " + breakthroughAbil + " (C2 Accord)"
 			ai.AdditionalTags = []attacks.AttackTag{attacks.AttackTagYelanBreakthrough}
 		}
 		// TODO: frames timing on this?

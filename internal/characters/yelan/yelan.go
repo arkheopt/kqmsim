@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	breakthroughStatus = "yelan_breakthrough"
-	c6Status           = "yelan_c6"
-	burstKey           = "yelanburst"
-	burstICDKey        = "yelanburstICD"
+	c4Key       = "yelan-c4"
+	c6Status    = "yelan_c6"
+	burstKey    = "yelanburst"
+	burstICDKey = "yelanburstICD"
 )
 
 type char struct {
@@ -30,7 +30,7 @@ type char struct {
 	burstWatcher    *minazuki.Watcher
 	burstTravel     int
 	hasAccord       bool
-	c2A4BonusDmg    float64
+	c2Stacks        int
 }
 
 func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) error {
@@ -47,13 +47,6 @@ func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) er
 
 	c.burstTravel = 20
 
-	breakthrough, ok := p.Params["breakthrough"]
-	if !ok || breakthrough > 0 {
-		c.addBreakthrough()
-	} else {
-		c.removeBreakthrough()
-	}
-
 	if c.Base.Cons >= 1 {
 		c.SetNumCharges(action.ActionSkill, 2)
 	}
@@ -65,6 +58,13 @@ func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) er
 	}
 	if enlightened != 0 {
 		c.Enlightened = character.EnlightenedYin
+	}
+
+	breakthrough, ok := p.Params["breakthrough"]
+	if !ok || breakthrough > 0 {
+		c.addBreakthrough()
+	} else {
+		c.removeBreakthrough()
 	}
 
 	w.Character = &c
@@ -94,6 +94,23 @@ func (c *char) Init() error {
 
 func (c *char) Condition(fields []string) (any, error) {
 	switch fields[0] {
+	case "accord":
+		return c.hasAccord, nil
+	case "c2-stacks":
+		if !c.StatusIsActive("yelan-a4") {
+			return 0, nil
+		}
+		return c.c2Stacks, nil
+	case "c4-stacks":
+		if !c.StatusIsActive(c4Key) {
+			return 0, nil
+		}
+		return c.c4count, nil
+	case "c6-remaining":
+		if c.Core.Status.Duration(c6Status) <= 0 {
+			return 0, nil
+		}
+		return 5 - c.c6count, nil
 	case "breakthrough":
 		return c.breakthrough, nil
 	default:

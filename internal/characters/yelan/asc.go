@@ -47,7 +47,7 @@ func (c *char) a4() {
 		return
 	}
 
-	c.c2A4BonusDmg = 0 // TODO: I assume this is reset, but the description doesn't say so.
+	c.c2Stacks = 0
 	started := c.Core.F
 	for _, char := range c.Core.Player.Chars() {
 		this := char
@@ -59,7 +59,7 @@ func (c *char) a4() {
 				if dmg > 0.5 {
 					dmg = 0.5
 				}
-				dmg += c.c2A4BonusDmg
+				dmg += float64(c.c2Stacks) * .04
 				// char must be active or Yelan must have accord.
 				if c.Core.Player.Active() != this.Index() {
 					if !c.hasAccord {
