@@ -15,7 +15,7 @@ var (
 )
 
 const (
-	chargeHitmark   = 19
+	chargeHitmark   = 23
 	ppChargeHitmark = 3
 )
 
@@ -23,10 +23,10 @@ func init() {
 	// charge -> x
 	chargeFrames = frames.InitAbilSlice(62)
 	chargeFrames[action.ActionAttack] = 57
-	chargeFrames[action.ActionSkill] = 57
-	chargeFrames[action.ActionSkill] = 60
-	chargeFrames[action.ActionDash] = chargeHitmark
-	chargeFrames[action.ActionJump] = chargeHitmark
+	chargeFrames[action.ActionSkill] = 53
+	chargeFrames[action.ActionBurst] = 54
+	chargeFrames[action.ActionDash] = 26
+	chargeFrames[action.ActionJump] = 24
 
 	// charge (paramita) -> x
 	ppChargeFrames = frames.InitAbilSlice(42)
@@ -67,12 +67,12 @@ func (c *char) ChargeAttack(p map[string]int) (action.Info, error) {
 		chargeHitmark,
 	)
 
-	return action.Info{
+	return c.withWalk(action.Info{
 		Frames:          frames.NewAbilFunc(chargeFrames),
 		AnimationLength: chargeFrames[action.InvalidAction],
 		CanQueueAfter:   chargeHitmark,
 		State:           action.ChargeAttackState,
-	}, nil
+	}, "walk_ca"), nil
 }
 
 func (c *char) ppChargeAttack() action.Info {
@@ -144,13 +144,16 @@ func (c *char) ppChargeAttack() action.Info {
 		case 3: // N4
 			return 3
 		case 4: // N5
+			if next == action.ActionJump {
+				return 2
+			}
 			return 3
 		default:
-			return 500 // TODO: this action is illegal; need better way to handle it
+			return ppChargeFrames[next]
 		}
 	}
 
-	return action.Info{
+	return c.withWalk(action.Info{
 		Frames:          ff,
 		AnimationLength: ppChargeFrames[action.InvalidAction],
 		CanQueueAfter:   1,
@@ -160,5 +163,5 @@ func (c *char) ppChargeAttack() action.Info {
 				c.ExtendStatus(paramitaBuff, -1.8*60)
 			}
 		},
-	}
+	}, "walk_pp_ca")
 }

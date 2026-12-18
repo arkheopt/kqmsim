@@ -61,26 +61,17 @@ func (c *char) accordPPCaMult() float64 {
 	return 0.1
 }
 
-func (c *char) accordBurstHeal() {
-	if c.Enlightened.IsNone() {
-		return
-	}
-	if !c.hasAccord {
-		return
-	}
-	if c.burstHealCount > 1 {
-		return
-	}
-	c.Core.Player.Heal(c.burstHealAmount)
-}
-
 // When a Paramita Papilio state activated by Guide to Afterlife ends,
 // all allies in the party (excluding Hu Tao herself) will have their CRIT Rate increased by 12% for 8s.
 func (c *char) a1OnSkillEnd() {
-	if c.Base.Ascension < 1 || !c.applyA1 {
+	if !c.applyA1 {
 		return
 	}
 	c.applyA1 = false
+	c.c1Stacks, c.c1CaCount = 0, 0
+	if c.Base.Ascension < 1 {
+		return
+	}
 
 	for i, char := range c.Core.Player.Chars() {
 		// does not affect hutao
@@ -91,6 +82,9 @@ func (c *char) a1OnSkillEnd() {
 			Base:         modifier.NewBaseWithHitlag(a1BuffKey, 480),
 			AffectedStat: attributes.CR,
 			Amount: func() []float64 {
+				if c.Enlightened.IsSome() && char.Enlightened.IsSome() && c.StatusDuration(paramitaBuff) > 0 {
+					return nil
+				}
 				return c.a1buff
 			},
 		})
@@ -98,6 +92,9 @@ func (c *char) a1OnSkillEnd() {
 }
 
 func (c *char) a1Init() {
+	if c.Base.Ascension < 1 {
+		return
+	}
 	c.a1buff = make([]float64, attributes.EndStatType)
 	c.a1buff[attributes.CR] = 0.12
 
@@ -113,7 +110,7 @@ func (c *char) a1Init() {
 			Base:         modifier.NewBase(a1BuffKey+"-enlightened", -1),
 			AffectedStat: attributes.CR,
 			Amount: func() []float64 {
-				if !c.StatusIsActive(paramitaBuff) {
+				if !c.applyA1 || c.StatusDuration(paramitaBuff) == 0 {
 					return nil
 				}
 				return c.a1buff

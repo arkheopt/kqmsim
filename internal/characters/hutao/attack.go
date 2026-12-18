@@ -13,7 +13,7 @@ import (
 
 var (
 	attackFrames          [][]int
-	attackHitmarks        = [][]int{{12}, {9}, {17}, {22}, {16, 26}, {23}}
+	attackHitmarks        = [][]int{{12}, {9}, {17}, {22}, {16, 26}, {27}}
 	attackHitlagHaltFrame = [][]float64{{0.01}, {0.01}, {0.01}, {0.02}, {0.02, 0.02}, {0.04}}
 	attackDefHalt         = [][]bool{{true}, {true}, {true}, {true}, {false, true}, {true}}
 	attackHitboxes        = [][][]float64{{{1.8}}, {{1.5, 3}}, {{2}}, {{1.8}}, {{1.8}, {2, 3}}, {{2.3}}}
@@ -115,12 +115,12 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 
 	defer c.AdvanceNormalIndex()
 
-	return action.Info{
+	return c.withWalk(action.Info{
 		Frames:          frames.NewAttackFunc(c.Character, attackFrames),
 		AnimationLength: attackFrames[c.NormalCounter][action.InvalidAction],
 		CanQueueAfter:   attackHitmarks[c.NormalCounter][len(attackHitmarks[c.NormalCounter])-1],
 		State:           action.NormalAttackState,
-	}, nil
+	}, normalWalkKeys[c.NormalCounter]), nil
 }
 
 func (c *char) ppAttack() action.Info {
@@ -159,7 +159,9 @@ func (c *char) ppAttack() action.Info {
 		c.QueueCharTask(func() {
 			ai.Mult *= (1 + c.accordPPNaMult())
 			c.Core.QueueAttack(ai, ap, 0, 0, c.particleCB, c.c2AccordNaCB)
-			c.c1AccordOnNa()
+			if i == 0 {
+				c.c1AccordOnNa()
+			}
 		}, ppAttackHitmarks[c.NormalCounter][i])
 	}
 
@@ -178,5 +180,5 @@ func (c *char) ppAttack() action.Info {
 		}
 	}
 
-	return act
+	return c.withWalk(act, normalWalkKeys[c.NormalCounter])
 }

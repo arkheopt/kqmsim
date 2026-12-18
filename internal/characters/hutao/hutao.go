@@ -25,13 +25,13 @@ type char struct {
 	c6CDbuff  []float64
 	applyA1   bool
 
-	burstHealCount  int
-	burstHealAmount info.HealInfo
+	walkFrames map[string]int
 }
 
 func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) error {
 	c := char{}
 	c.Character = tmpl.NewWithWrapper(s, w)
+	c.walkFrames = p.Params
 
 	c.EnergyMax = 60
 	c.NormalHitNum = normalHitNum
@@ -109,4 +109,27 @@ func (c *char) AnimationStartDelay(k info.AnimationDelayKey) int {
 		return 10
 	}
 	return c.Character.AnimationStartDelay(k)
+}
+
+func (c *char) Condition(fields []string) (any, error) {
+	switch fields[0] {
+	case "accord":
+		return c.hasAccord, nil
+	case "paramita":
+		return c.StatModIsActive(paramitaBuff), nil
+	case "c1-stacks":
+		return c.c1Stacks, nil
+	case "c1-ca-count":
+		return c.c1CaCount, nil
+	case "a4-linger":
+		return c.StatusIsActive(a4LowHPKey), nil
+	case "c6-active":
+		return c.StatusIsActive("hutao-c6"), nil
+	case "c6-ready":
+		return c.Base.Cons >= 6 && !c.StatusIsActive(c6ICDKey), nil
+	case "c6-revive-ready":
+		return c.Base.Cons >= 6 && !c.StatusIsActive(c6HealIcdKey), nil
+	default:
+		return c.Character.Condition(fields)
+	}
 }

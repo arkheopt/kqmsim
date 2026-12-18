@@ -29,6 +29,15 @@ talents:
   - regenLow: burst(Low HP Skill Regeneration)
 
 docs:
+  fields:
+    .hutao.accord: Whether Accord is available.
+    .hutao.paramita: Whether Paramita Papilio is active.
+    .hutao.c1-stacks: Current Umbra Papilionis stacks.
+    .hutao.c1-ca-count: Charged attacks during this Paramita Papilio with C1 and Accord.
+    .hutao.a4-linger: Whether the extended Pyro bonus is active.
+    .hutao.c6-active: Whether the C6 CRIT Rate buff is active.
+    .hutao.c6-ready: Whether C6 can grant its CRIT Rate buff.
+    .hutao.c6-revive-ready: Whether C6 can prevent lethal damage.
   frames:
     - count: https://docs.google.com/spreadsheets/d/1KR_FMtupIbLEhWRGww2N2UKEJG3hy5mWJIez8S6EZ2w/edit?usp=sharing
       count_credit: Kolibri#7675
@@ -225,4 +234,4 @@ abilities:
         radius: 6
 
   - name: walk
-    note: No action followed by walk (except low_plunge and high_plunge) has proper frames.
+    note: Walk cancels after normals, charged attacks, skill and burst use estimated recovery frames based on the next normal. Override with character params walk_n1 through walk_n6, walk_ca, walk_pp_ca, walk_e and walk_q.

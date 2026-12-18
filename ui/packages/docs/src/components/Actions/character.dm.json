@@ -2380,7 +2380,7 @@
     },
     {
       "ability": "walk",
-      "note": "No action followed by walk (except low_plunge and high_plunge) has proper frames.",
+      "note": "Walk cancels after normals, charged attacks, skill and burst use estimated recovery frames based on the next normal. Override with character params walk_n1 through walk_n6, walk_ca, walk_pp_ca, walk_e and walk_q.",
       "invalid": false
     },
     {

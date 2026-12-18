@@ -30,22 +30,34 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		mult = burstLow[c.TalentLvlBurst()]
 		regen = regenLow[c.TalentLvlBurst()]
 	}
-	c.burstHealCount = 0
-	c.burstHealAmount = info.HealInfo{
+	if c.Base.Cons >= 4 && c.Enlightened.IsSome() {
+		mult += 4.5
+	}
+	heal := info.HealInfo{
 		Caller:  c.Index(),
 		Target:  c.Index(),
 		Message: burstAbilName,
 		Src:     c.MaxHP() * regen,
 		Bonus:   c.Stat(attributes.Heal),
 	}
-
-	// [2:28 PM] Aluminum | Harbinger of Jank: I think the idea is that PP won't fall off before dmg hits, but other buffs aren't snapshot
-	// [2:29 PM] Isu: yes, what Aluminum said. PP can't expire during the burst animation, but any other buff can
-	// if burstHitmark > c.Core.Status.Duration("paramita") && c.Core.Status.Duration("paramita") > 0 {
-	// 	c.Core.Status.Add("paramita", burstHitmark) //extend this to barely cover the burst
-	// 	c.Core.Log.NewEvent("Paramita status extension for burst", glog.LogCharacterEvent, c.Index()).
-	// 		Write("new_duration", c.Core.Status.Duration("paramita"))
-	// }
+	hits := 0
+	healCB := func(a info.AttackCB) {
+		if a.Target.Type() != info.TargettableEnemy {
+			return
+		}
+		hits++
+		if hits != 1 {
+			return
+		}
+		c.Core.Tasks.Add(func() {
+			if c.hasAccord && hits == 1 {
+				heal.Src *= 2
+			}
+			for range min(hits, 5) {
+				c.Core.Player.Heal(heal)
+			}
+		}, 0)
+	}
 
 	var bbcb info.AttackCBFunc
 
@@ -53,7 +65,6 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		bbcb = c.applyBB
 	}
 
-	// TODO: currently snapshotting at cast but apparently damage is based on stats on contact, not at cast??
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(),
 		Abil:       burstAbilName,
@@ -71,26 +82,16 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		0,
 		burstHitmark,
 		bbcb,
-		c.burstHealCB,
+		healCB,
 	)
 
 	c.ConsumeEnergy(68)
 	c.SetCDWithDelay(action.ActionBurst, 900, 62)
 
-	return action.Info{
+	return c.withWalk(action.Info{
 		Frames:          frames.NewAbilFunc(burstFrames),
 		AnimationLength: burstFrames[action.InvalidAction],
 		CanQueueAfter:   burstFrames[action.ActionSwap], // earliest cancel
 		State:           action.BurstState,
-	}, nil
-}
-
-func (c *char) burstHealCB(atk info.AttackCB) {
-	if c.burstHealCount == 5 {
-		return
-	}
-	c.burstHealCount++
-	c.Core.Player.Heal(c.burstHealAmount)
-	// check to see if we need to heal more at the end of this frame
-	c.Core.Tasks.Add(c.accordBurstHeal, 0)
+	}, "walk_q"), nil
 }

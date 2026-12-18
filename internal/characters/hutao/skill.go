@@ -24,10 +24,10 @@ const (
 
 func init() {
 	skillFrames = frames.InitAbilSlice(52)
-	skillFrames[action.ActionAttack] = 29
+	skillFrames[action.ActionAttack] = 28
 	skillFrames[action.ActionBurst] = 28
-	skillFrames[action.ActionDash] = 37
-	skillFrames[action.ActionJump] = 37
+	skillFrames[action.ActionDash] = 38
+	skillFrames[action.ActionJump] = 39
 }
 
 func (c *char) Skill(p map[string]int) (action.Info, error) {
@@ -45,9 +45,8 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 			return c.ppbuff
 		},
 	})
-	// TODO: this applies a1 at the end of paramita without checking for "pp extend" (if that's real)
 	c.applyA1 = true
-	c.QueueCharTask(c.a1OnSkillEnd, 540+skillStart)
+	c.QueueCharTask(c.checkParamitaEnd, 540+skillStart)
 
 	// remove some hp
 	c.Core.Player.Drain(info.DrainInfo{
@@ -71,12 +70,12 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 	c.SetCDWithDelay(action.ActionSkill, 960, 14)
 
 	c.c1OnSkill()
-	return action.Info{
+	return c.withWalk(action.Info{
 		Frames:          frames.NewAbilFunc(skillFrames),
 		AnimationLength: skillFrames[action.InvalidAction],
 		CanQueueAfter:   skillFrames[action.ActionBurst], // earliest cancel
 		State:           action.SkillState,
-	}, nil
+	}, "walk_e"), nil
 }
 
 func (c *char) particleCB(a info.AttackCB) {
@@ -95,7 +94,7 @@ func (c *char) particleCB(a info.AttackCB) {
 	if c.Core.Rand.Float64() < 0.5 {
 		count = 3
 	}
-	c.Core.QueueParticle(c.Base.Key.String(), count, attributes.Pyro, c.ParticleDelay) // TODO: this used to be 80
+	c.Core.QueueParticle(c.Base.Key.String(), count, attributes.Pyro, c.ParticleDelay)
 }
 
 func (c *char) applyBB(a info.AttackCB) {
@@ -151,4 +150,15 @@ func (c *char) bbtickfunc(src int, trg *enemy.Enemy) func() {
 		// queue up next instance
 		trg.QueueEnemyTask(c.bbtickfunc(src, trg), 240)
 	}
+}
+
+func (c *char) checkParamitaEnd() {
+	if !c.applyA1 {
+		return
+	}
+	if c.StatusDuration(paramitaBuff) > 0 {
+		c.QueueCharTask(c.checkParamitaEnd, 1)
+		return
+	}
+	c.a1OnSkillEnd()
 }

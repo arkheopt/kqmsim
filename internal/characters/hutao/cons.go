@@ -34,6 +34,9 @@ func (c *char) c1AccordInit() {
 	c.AddAttackMod(character.AttackMod{
 		Base: modifier.NewBaseWithHitlag("hutao-c1-accord", -1),
 		Amount: func(atk *info.AttackEvent, t info.Target) []float64 {
+			if !c.StatModIsActive(paramitaBuff) {
+				return nil
+			}
 			switch atk.Info.AttackTag {
 			case attacks.AttackTagNormal, attacks.AttackTagExtra:
 				return m
@@ -70,7 +73,7 @@ func (c *char) c1AccordOnNa() {
 		return
 	}
 
-	if c.c1CaCount > 3 {
+	if c.c1CaCount >= 3 || !c.StatModIsActive(paramitaBuff) {
 		return
 	}
 
@@ -172,41 +175,39 @@ func (c *char) c6Init() {
 	// check for C6 proc on hurt
 	c.Core.Events.Subscribe(event.OnPlayerHPDrain, func(args ...any) {
 		di := args[0].(*info.DrainInfo)
-		if di.Amount <= 0 {
+		if di.ActorIndex != c.Index() || di.Amount <= 0 {
 			return
 		}
-		c.checkc6(false)
+		c.checkc6()
 	}, "hutao-c6")
-	// check for C6 proc every 2s from start of sim regardless of hurt
-	c.Core.Tasks.Add(func() { c.checkc6(true) }, 1) // start to check after hp set
+	c.Core.Tasks.Add(c.checkOneHP, 1)
 }
 
-func (c *char) checkc6(check1HP bool) {
-	// check for C6 proc every 2s regardless of hurt and c6 icd
-	c.QueueCharTask(func() {
-		c.checkc6(true)
-	}, 120)
-
-	limit := 0.25
-	if c.Enlightened.IsSome() && c.hasAccord {
-		limit = 0.5
+func (c *char) checkOneHP() {
+	if c.CurrentHP() > 0 && c.CurrentHP() < 2 {
+		c.checkc6()
 	}
-	// check if hp less than the limit
+	c.QueueCharTask(c.checkOneHP, 120)
+}
+
+func (c *char) checkc6() {
+	limit := .25
+	if c.hasAccord {
+		limit = .5
+	}
 	if c.CurrentHPRatio() > limit {
 		return
 	}
-	// check if hp is less than 2 for the 2s check
-	if check1HP && c.CurrentHP() >= 2 {
-		return
-	}
-	// if dead, revive back
-	if c.CurrentHPRatio() <= 0 && !c.StatusIsActive(c6HealIcdKey) {
-		reviveHp := 1.0
-		if c.Enlightened.IsSome() && c.hasAccord {
-			reviveHp = c.MaxHP() * 0.4
+	if c.CurrentHP() <= 0 {
+		if c.StatusIsActive(c6HealIcdKey) {
+			return
 		}
-		c.SetHPByAmount(reviveHp)
-		c.AddStatus(c6HealIcdKey, 60*60, true)
+		hp := 1.0
+		if c.hasAccord {
+			hp = c.MaxHP() * .4
+		}
+		c.SetHPByAmount(hp)
+		c.AddStatus(c6HealIcdKey, 3600, false)
 	}
 
 	// check if c6 is on icd
@@ -241,6 +242,9 @@ func (c *char) checkc6(check1HP bool) {
 	}
 
 	c.AddStatus(c6ICDKey, icd, false)
+	if !c.hasAccord {
+		c.AddStatus(c6HealIcdKey, icd, false)
+	}
 }
 
 // Upon defeating an enemy affected by a Blood Blossom that Hu Tao applied
