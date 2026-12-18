@@ -71,12 +71,7 @@ func (c *char) skillPress() action.Info {
 
 	c.Core.Tasks.Add(func() {
 		snap := c.Snapshot(&ai)
-		if c.c4count > 10 {
-			snap.Stats[attributes.CR] += 1
-			c.Core.Log.NewEvent("shenhe-c4 adding cr", glog.LogCharacterEvent, c.Index()).
-				Write("cr", 1)
-		}
-		snap.Stats[attributes.DmgP] += c.c4()
+		c.c4(&snap)
 		c.Core.QueueAttackWithSnap(
 			ai,
 			snap,
@@ -92,15 +87,7 @@ func (c *char) skillPress() action.Info {
 	}, skillPressHitmark)
 
 	c.Core.Tasks.Add(func() {
-		m1 := 5
-		if c.Base.Cons >= 1 {
-			m1 += 2
-		}
-		for _, other := range c.Core.Player.Chars() {
-			other.AddStatus(quillKey, 10*60, true) // 10 sec duration
-			other.SetTag(quillKey, m1)             // 5 quill on press
-		}
-		c.a4(false)
+		c.grantQuills(false)
 	}, skillPressCDStart+1)
 
 	c.SetCDWithDelay(action.ActionSkill, 10*60, skillPressCDStart)
@@ -142,7 +129,7 @@ func (c *char) skillHold() action.Info {
 
 	c.Core.Tasks.Add(func() {
 		snap := c.Snapshot(&ai)
-		snap.Stats[attributes.DmgP] += c.c4()
+		c.c4(&snap)
 		c.Core.QueueAttackWithSnap(
 			ai,
 			snap,
@@ -153,15 +140,7 @@ func (c *char) skillHold() action.Info {
 	}, skillHoldHitmark)
 
 	c.Core.Tasks.Add(func() {
-		m2 := 7
-		if c.Base.Cons >= 1 {
-			m2 += 3
-		}
-		for _, other := range c.Core.Player.Chars() {
-			other.AddStatus(quillKey, 15*60, true) // 15 sec duration
-			other.SetTag(quillKey, m2)             // 7 quill on hold
-		}
-		c.a4(true)
+		c.grantQuills(true)
 	}, skillHoldCDStart+1)
 
 	c.SetCDWithDelay(action.ActionSkill, 15*60, skillHoldCDStart+1)
@@ -186,54 +165,63 @@ func (c *char) holdParticleCB(a info.AttackCB) {
 	c.Core.QueueParticle(c.Base.Key.String(), 4, attributes.Cryo, c.ParticleDelay)
 }
 
+func (c *char) grantQuills(hold bool) {
+	quota, bonus, dur := 5, 2, 600
+	if hold {
+		quota, bonus, dur = 7, 3, 900
+	}
+	if c.Enlightened.IsSome() && c.Base.Cons >= 1 {
+		quota += bonus
+	}
+	for _, other := range c.Core.Player.Chars() {
+		other.AddStatus(quillKey, dur, true)
+		other.SetTag(quillKey, quota)
+	}
+	c.a4(hold)
+}
+
 func (c *char) quillDamageMod() {
 	c.Core.Events.Subscribe(event.OnEnemyHit, func(args ...any) {
 		atk := args[1].(*info.AttackEvent)
-		consumeStack := true
 		if atk.Info.Element != attributes.Cryo && atk.Info.Element != attributes.Hydro {
 			return
 		}
-		if !c.hasAccord && atk.Info.Element == attributes.Hydro {
-			return
-		}
-
+		free := false
 		switch atk.Info.AttackTag {
-		case attacks.AttackTagElementalBurst:
-		case attacks.AttackTagElementalArt:
-		case attacks.AttackTagElementalArtHold:
-		case attacks.AttackTagNormal:
-			consumeStack = c.Base.Cons < 6
-		case attacks.AttackTagExtra:
-			consumeStack = c.Base.Cons < 6
-		case attacks.AttackTagPlunge:
+		case attacks.AttackTagNormal, attacks.AttackTagExtra:
+			free = c.Base.Cons >= 6
+		case attacks.AttackTagElementalBurst, attacks.AttackTagElementalArt, attacks.AttackTagElementalArtHold, attacks.AttackTagPlunge:
 		default:
 			return
 		}
-
 		char := c.Core.Player.ByIndex(atk.Info.ActorIndex)
-
+		if atk.Info.Element == attributes.Hydro && (!c.hasAccord || !char.Enlightened.IsSome()) {
+			return
+		}
 		if !char.StatusIsActive(quillKey) {
 			return
 		}
+		if char.Tags[quillKey] <= 0 && !(free && c.Enlightened.IsSome()) {
+			return
+		}
+		if !free {
+			char.Tags[quillKey]--
+		}
+		if c.Base.Cons >= 6 && c.hasAccord {
+			atk.Snapshot.Stats[attributes.CD] += .7
+		}
+		amt := skillpp[c.TalentLvlSkill()] * c.TotalAtk()
+		if c.Core.Flags.LogDebug {
+			c.Core.Log.NewEvent("Shenhe Quill proc dmg add", glog.LogPreDamageMod, atk.Info.ActorIndex).
+				Write("before", atk.Info.FlatDmg).
+				Write("addition", amt).
+				Write("effect_ends_at", char.StatusExpiry(quillKey)).
+				Write("quill_left", char.Tags[quillKey])
+		}
 
-		if char.Tags[quillKey] > 0 {
-			amt := skillpp[c.TalentLvlSkill()] * c.TotalAtk()
-			if consumeStack { // c6
-				char.Tags[quillKey]--
-			}
-
-			if c.Core.Flags.LogDebug {
-				c.Core.Log.NewEvent("Shenhe Quill proc dmg add", glog.LogPreDamageMod, atk.Info.ActorIndex).
-					Write("before", atk.Info.FlatDmg).
-					Write("addition", amt).
-					Write("effect_ends_at", char.StatusExpiry(quillKey)).
-					Write("quill_left", char.Tags[quillKey])
-			}
-
-			atk.Info.FlatDmg += amt
-			if c.Base.Cons >= 4 {
-				atk.Callbacks = append(atk.Callbacks, c.c4CB)
-			}
+		atk.Info.FlatDmg += amt
+		if c.Base.Cons >= 4 {
+			atk.Callbacks = append(atk.Callbacks, c.c4CB)
 		}
 	}, "shenhe-quill-hook")
 }
