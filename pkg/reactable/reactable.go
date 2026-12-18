@@ -20,7 +20,7 @@ type Reactable struct {
 	// ec specific
 	ecAtk      info.AttackInfo // index of owner of next ec ticks
 	ecSnapshot info.Snapshot
-	ecTickSrc  int
+	ecNextTick int
 	lcAtkOwner int // index of owner of next LC tick
 	// burning specific
 	burningAtk      info.AttackInfo
@@ -57,7 +57,7 @@ func (r *Reactable) Init(self info.Target, c *core.Core) *Reactable {
 	// 	r.Durability[i] = make([]info.Durability, len(c.Player.Chars()))
 	// }
 	r.DecayRate[info.ReactionModKeyFrozen] = frzDecayCap
-	r.ecTickSrc = -1
+	r.ecNextTick = -1
 	r.burningTickSrc = -1
 	r.overloadGCD = -1
 	r.shatterGCD = -1
@@ -293,8 +293,13 @@ func (r *Reactable) reduceMod(mod info.ReactionModKey, amt info.Durability) {
 	for i := range r.Durability[mod] {
 		r.Durability[mod][i] -= min(amt, r.Durability[mod][i])
 	}
-	if r.GetAuraDurability(mod) <= info.ZeroDur {
+	if dur := r.GetAuraDurability(mod); dur <= info.ZeroDur {
 		r.emitEvent(event.OnAuraDurabilityDepleted, r.self, mod)
+	} else if r.ecNextTick > 0 && (mod == info.ReactionModKeyHydro || mod == info.ReactionModKeyElectro) && dur <= r.DecayRate[mod]+info.ZeroDur {
+		remaining := r.ecNextTick - r.core.F
+		if remaining > 0 && remaining <= ecInterval-ecMinInterval {
+			r.core.Tasks.Add(r.nextECTick(r.ecNextTick), 0)
+		}
 	}
 }
 
@@ -413,11 +418,8 @@ func (r *Reactable) Tick() {
 		}
 	}
 
-	// for ec we need to reset src if ec is gone
-	if r.ecTickSrc > -1 {
-		if r.GetAuraDurability(info.ReactionModKeyElectro) < info.ZeroDur || r.GetAuraDurability(info.ReactionModKeyHydro) < info.ZeroDur {
-			r.ecTickSrc = -1
-		}
+	if r.ecNextTick >= 0 {
+		r.checkEC()
 	}
 }
 

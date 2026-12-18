@@ -11,7 +11,12 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/info"
 )
 
-const LunarChargeEnableKey = "lunarcharge-enabled"
+const (
+	LunarChargeEnableKey = "lunarcharge-enabled"
+	ecInitialDelay       = 10
+	ecInterval           = 60
+	ecMinInterval        = 30
+)
 
 func (r *Reactable) TryAddEC(a *info.AttackEvent) bool {
 	if _, ok := r.core.Flags.Custom[LunarChargeEnableKey]; ok {
@@ -75,21 +80,18 @@ func (r *Reactable) TryAddEC(a *info.AttackEvent) bool {
 	r.ecAtk = atk
 	r.ecSnapshot = snap
 
-	// if this is a new ec then trigger tick immediately and queue up ticks
-	// otherwise do nothing
-	// TODO: need to check if refresh ec triggers new tick immediately or not
-	if r.ecTickSrc == -1 {
-		r.ecTickSrc = r.core.F
+	if r.ecNextTick == -1 {
+		r.ecNextTick = r.core.F + ecInitialDelay + ecInterval
 		r.core.QueueAttackWithSnap(
 			r.ecAtk,
 			r.ecSnapshot,
 			combat.NewSingleTargetHit(r.self.Key()),
-			10,
+			ecInitialDelay,
 		)
 
 		evtRemovalTyp := event.OnEnemyDamage
 		evtRemovalKey := fmt.Sprintf("ec-%v", r.self.Key())
-		r.core.Tasks.Add(r.nextECTick(r.core.F), 60+10)
+		r.core.Tasks.Add(r.nextECTick(r.ecNextTick), ecInitialDelay+ecInterval)
 		// subscribe to wane ticks
 		r.core.Events.Subscribe(evtRemovalTyp, func(args ...any) {
 			// target should be first, then snapshot
@@ -121,8 +123,6 @@ func (r *Reactable) TryAddEC(a *info.AttackEvent) bool {
 		}, evtRemovalKey)
 	}
 
-	// ticks are 60 frames since last tick
-	// taking tick dmg resets last tick
 	return true
 }
 
@@ -143,8 +143,8 @@ func (r *Reactable) waneEC() {
 }
 
 func (r *Reactable) checkEC() {
-	if r.GetAuraDurability(info.ReactionModKeyElectro) < info.ZeroDur || r.GetAuraDurability(info.ReactionModKeyHydro) < info.ZeroDur {
-		r.ecTickSrc = -1
+	if r.GetAuraDurability(info.ReactionModKeyElectro) <= info.ZeroDur || r.GetAuraDurability(info.ReactionModKeyHydro) <= info.ZeroDur {
+		r.ecNextTick = -1
 		r.core.Events.Unsubscribe(event.OnEnemyDamage, fmt.Sprintf("ec-%v", r.self.Key()))
 		r.core.Log.NewEvent("ec expired",
 			glog.LogElementEvent,
@@ -157,27 +157,30 @@ func (r *Reactable) checkEC() {
 	}
 }
 
-func (r *Reactable) nextECTick(src int) func() {
+func (r *Reactable) ecExpiring() bool {
+	for _, mod := range [...]info.ReactionModKey{info.ReactionModKeyHydro, info.ReactionModKeyElectro} {
+		rate := r.DecayRate[mod]
+		if rate > 0 && r.GetAuraDurability(mod) <= rate+info.ZeroDur {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Reactable) nextECTick(due int) func() {
 	return func() {
-		if r.ecTickSrc != src {
-			// source changed, do nothing
+		if r.ecNextTick != due {
 			return
 		}
-		// ec SHOULD be active still, since if not we would have
-		// called cleanup and set source to -1
-		if r.GetAuraDurability(info.ReactionModKeyElectro) < info.ZeroDur || r.GetAuraDurability(info.ReactionModKeyHydro) < info.ZeroDur {
+		if r.GetAuraDurability(info.ReactionModKeyElectro) <= info.ZeroDur || r.GetAuraDurability(info.ReactionModKeyHydro) <= info.ZeroDur {
 			return
 		}
-
-		// so ec is active, which means both aura must still have value > 0; so we can do dmg
-		r.core.QueueAttackWithSnap(
-			r.ecAtk,
-			r.ecSnapshot,
-			combat.NewSingleTargetHit(r.self.Key()),
-			0,
-		)
-
-		// queue up next tick
-		r.core.Tasks.Add(r.nextECTick(src), 60)
+		// A same-frame application can extend the aura before an early tick runs.
+		if r.core.F < due && !r.ecExpiring() {
+			return
+		}
+		r.ecNextTick = r.core.F + ecInterval
+		r.core.Tasks.Add(r.nextECTick(r.ecNextTick), ecInterval)
+		r.core.QueueAttackWithSnap(r.ecAtk, r.ecSnapshot, combat.NewSingleTargetHit(r.self.Key()), 0)
 	}
 }
