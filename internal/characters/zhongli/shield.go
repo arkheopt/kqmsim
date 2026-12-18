@@ -1,8 +1,6 @@
 package zhongli
 
 import (
-	"fmt"
-
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
 	"github.com/genshinsim/gcsim/pkg/core/info"
@@ -11,31 +9,22 @@ import (
 )
 
 func (c *char) addJadeShield() {
-	shield := shieldBase[c.TalentLvlSkill()] + shieldPer[c.TalentLvlSkill()]*c.MaxHP()
+	base := shieldBase[c.TalentLvlSkill()] + shieldPer[c.TalentLvlSkill()]*c.MaxHP()
 
-	c.Core.Player.Shields.Add(c.newShield(shield, 1200))
+	jade := c.newShield(base, 1200)
+	c.Core.Player.Shields.Add(jade)
 	c.Tags["shielded"] = 1
+	c.Tags["a1"] = 0
 
-	// add resist mod whenever we get a shield
-	res := []attributes.Element{attributes.Pyro, attributes.Hydro, attributes.Cryo, attributes.Electro, attributes.Geo, attributes.Anemo, attributes.Physical, attributes.Dendro}
-
-	// shield applies res shred every 0.3s for 1s to all enemies within a certain area around the player
 	for i := 0; i <= 1200; i += 18 {
 		c.Core.Tasks.Add(func() {
 			// stop applying if not shielded
-			if c.Tags["shielded"] != 1 {
+			if c.Core.Player.Shields.Get(shield.ZhongliJadeShield) != jade {
 				return
 			}
 			enemies := c.Core.Combat.EnemiesWithinArea(combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 7.5), nil)
-			for _, v := range res {
-				key := fmt.Sprintf("zhongli-%v", v.String())
-				for _, e := range enemies {
-					e.AddResistMod(info.ResistMod{
-						Base:  modifier.NewBaseWithHitlag(key, 60),
-						Ele:   v,
-						Value: -0.2,
-					})
-				}
+			for _, e := range enemies {
+				reduceRes(e, "zhongli-", .2, 60)
 			}
 		}, i)
 	}
@@ -79,7 +68,7 @@ func (s *shd) OnDamage(dmg float64, ele attributes.Element, bonus float64) (floa
 
 		active := s.c.Core.Player.ActiveChar()
 		heal := 0.4 * dmg
-		maxhp := s.c.MaxHP()
+		maxhp := active.MaxHP()
 		if heal > 0.08*maxhp {
 			heal = 0.08 * maxhp
 		}
@@ -94,8 +83,14 @@ func (s *shd) OnDamage(dmg float64, ele attributes.Element, bonus float64) (floa
 	if !ok {
 		s.c.removeJadeShield()
 	}
-	if s.c.Tags["a1"] < 5 {
+	if ok && s.c.Tags["a1"] < 5 {
 		s.c.Tags["a1"]++
 	}
 	return taken, ok
+}
+
+func reduceRes(e info.Enemy, prefix string, value float64, duration int) {
+	for _, ele := range []attributes.Element{attributes.Pyro, attributes.Hydro, attributes.Cryo, attributes.Electro, attributes.Geo, attributes.Anemo, attributes.Physical, attributes.Dendro} {
+		e.AddResistMod(info.ResistMod{Base: modifier.NewBaseWithHitlag(prefix+ele.String(), duration), Ele: ele, Value: -value})
+	}
 }

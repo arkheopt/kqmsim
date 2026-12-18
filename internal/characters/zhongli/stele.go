@@ -5,13 +5,12 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
 	"github.com/genshinsim/gcsim/pkg/core/construct"
-	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 )
 
 const particleICDKey = "zhongli-particle-icd"
 
-func (c *char) newStele(dur int) {
+func (c *char) newStele(dur, destroyAfter int) {
 	flat := c.a4Skill()
 	// deal damage when created
 	ai := info.AttackInfo{
@@ -40,21 +39,23 @@ func (c *char) newStele(dur int) {
 		pos:    stelePos,
 	}
 
-	num := c.Core.Constructs.CountByType(construct.GeoConstructZhongliSkill)
-
-	c.Core.Constructs.New(con, num == c.maxStele)
-
-	c.steleCount = c.Core.Constructs.CountByType(construct.GeoConstructZhongliSkill)
-
-	c.Core.Log.NewEvent(
-		"Stele added",
-		glog.LogCharacterEvent,
-		c.Index(),
-	).
-		Write("orig_count", num).
-		Write("cur_count", c.steleCount).
-		Write("next_tick", c.Core.F+120)
-
+	if len(c.steles) >= c.maxStele {
+		oldest := c.steles[0]
+		if oldest.outcrop {
+			oldest.OnDestruct()
+		} else {
+			c.Core.Constructs.Destroy(oldest.src)
+		}
+	}
+	c.steles = append(c.steles, con)
+	c.Core.Constructs.New(con, false)
+	if destroyAfter > 0 && destroyAfter < dur {
+		c.Core.Tasks.Add(func() {
+			if !con.removed && !con.outcrop {
+				c.Core.Constructs.DestroyByEnemy(con.src)
+			}
+		}, destroyAfter)
+	}
 	// Snapshot buffs for resonance ticks
 	aiSnap := info.AttackInfo{
 		ActorIndex: c.Index(),
@@ -70,70 +71,34 @@ func (c *char) newStele(dur int) {
 		FlatDmg:    flat,
 	}
 	snap := c.Snapshot(&aiSnap)
-	c.steleSnapshot = info.AttackEvent{
+	con.snapshot = info.AttackEvent{
 		Info:        aiSnap,
 		Snapshot:    snap,
 		SourceFrame: c.Core.F,
 	}
 
-	c.Core.Tasks.Add(c.resonance(c.Core.F), 120)
+	c.Core.Tasks.Add(con.resonate, 120)
 }
 
-func (c *char) resonance(src int) func() {
-	return func() {
-		c.Core.Log.NewEvent("Stele checking for tick", glog.LogCharacterEvent, c.Index()).
-			Write("src", src).
-			Write("char", c.Index())
-		if !c.Core.Constructs.Has(src) {
-			return
-		}
-		c.Core.Log.NewEvent("Stele ticked", glog.LogCharacterEvent, c.Index()).
-			Write("next expected", c.Core.F+120).
-			Write("src", src).
-			Write("char", c.Index())
-
-		// Use snapshot for damage
-		ae := c.steleSnapshot
-
-		boxOffset := info.Point{Y: -4}
-		boxSize := 8.0
-		boxSizeSquared := boxSize * boxSize
-
-		ai := ae.Info
-		snap := ae.Snapshot
-
-		steles, others := c.Core.Constructs.ConstructsByType(construct.GeoConstructZhongliSkill)
-
-		particleCB := c.particleCB()
-		for _, s := range steles {
-			// skip other stele
-			if s.Key() != src {
-				continue
-			}
-			steleDir := s.Direction()
-			stelePos := s.Pos()
-
-			// get all constructs except for the steles within radius 8 of each stele for resonance purposes
-			var resonanceConstructs []construct.Construct
-			for _, con := range others {
-				if con.Pos().Sub(stelePos).MagnitudeSquared() > boxSizeSquared {
-					continue
-				}
-				resonanceConstructs = append(resonanceConstructs, con)
-			}
-
-			// queue stele attack
-			steleAttackPos := info.CalcOffsetPoint(stelePos, boxOffset, steleDir)
-			c.Core.QueueAttackWithSnap(ai, snap, combat.NewBoxHitOnTarget(steleAttackPos, nil, boxSize, boxSize), 0, particleCB)
-
-			// queue resonance attacks
-			for _, con := range resonanceConstructs {
-				resonanceAttackPos := info.CalcOffsetPoint(con.Pos(), boxOffset, con.Direction())
-				c.Core.QueueAttackWithSnap(ai, snap, combat.NewBoxHitOnTarget(resonanceAttackPos, nil, boxSize, boxSize), 0, particleCB)
-			}
-		}
-		c.Core.Tasks.Add(c.resonance(src), 120)
+func (s *stoneStele) resonate() {
+	c := s.c
+	if s.removed || c.Core.F >= s.expiry {
+		return
 	}
+	c.onResonance()
+	_, others := c.Core.Constructs.ConstructsByType(construct.GeoConstructZhongliSkill)
+	cb := c.particleCB()
+	pulse := func(con construct.Construct) {
+		pos := info.CalcOffsetPoint(con.Pos(), info.Point{Y: -4}, con.Direction())
+		c.Core.QueueAttackWithSnap(s.snapshot.Info, s.snapshot.Snapshot, combat.NewBoxHitOnTarget(pos, nil, 8, 8), 0, cb)
+	}
+	pulse(s)
+	for _, other := range others {
+		if other.Pos().Sub(s.pos).MagnitudeSquared() <= 64 {
+			pulse(other)
+		}
+	}
+	c.Core.Tasks.Add(s.resonate, 120)
 }
 
 func (c *char) particleCB() info.AttackCBFunc {

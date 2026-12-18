@@ -7,6 +7,8 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
 	"github.com/genshinsim/gcsim/pkg/core/info"
+	"github.com/genshinsim/gcsim/pkg/core/player/character"
+	"github.com/genshinsim/gcsim/pkg/modifier"
 )
 
 var burstFrames []int
@@ -21,34 +23,40 @@ func init() {
 }
 
 func (c *char) Burst(p map[string]int) (action.Info, error) {
-	// deal damage when created
+	enhanced := c.Enlightened.IsSome() && c.Base.Cons >= 4
+	if enhanced {
+		m := make([]float64, attributes.EndStatType)
+		m[attributes.HPP] = .5
+		c.AddStatMod(character.StatMod{Base: modifier.NewBase(c4Key, 900), AffectedStat: attributes.HPP, Amount: func() []float64 { return m }})
+	}
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(),
 		Abil:       "Planet Befall",
 		AttackTag:  attacks.AttackTagElementalBurst,
-		ICDTag:     attacks.ICDTagNone,
+		ICDTag:     attacks.ICDTagElementalArt,
 		ICDGroup:   attacks.ICDGroupDefault,
 		StrikeType: attacks.StrikeTypeBlunt,
 		PoiseDMG:   500,
 		Element:    attributes.Geo,
 		Durability: 100,
 		Mult:       burst[c.TalentLvlBurst()],
-		FlatDmg:    c.a4Burst(),
 	}
 	r := 7.5
 	if c.Base.Cons >= 4 {
 		r = 9
 	}
-	c.Core.QueueAttack(
-		ai,
-		combat.NewCircleHitOnTarget(c.Core.Combat.Player(), info.Point{Y: 5}, r),
-		burstHitmark,
-		burstHitmark,
-	)
-
-	if c.Base.Cons >= 2 {
-		c.addJadeShield()
-	}
+	area := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), info.Point{Y: 5}, r)
+	c.Core.Tasks.Add(func() {
+		ai.FlatDmg = c.a4Burst()
+		snap := c.Snapshot(&ai)
+		if enhanced {
+			snap.Stats[attributes.DmgP] += 2
+		}
+		c.Core.QueueAttackWithSnap(ai, snap, area, 0)
+		if c.Base.Cons >= 2 {
+			c.addJadeShield()
+		}
+	}, burstHitmark)
 
 	c.SetCD(action.ActionBurst, 720)
 	c.ConsumeEnergy(7)

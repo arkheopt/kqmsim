@@ -15,7 +15,7 @@ import (
 func init() {
 	core.RegisterCharFunc(keys.Zhongli, NewChar)
 	paramsFor := map[action.Action][]string{
-		action.ActionSkill: {"hold", "hold_nostele"},
+		action.ActionSkill: {"destroy_after", "hold", "hold_nostele"},
 	}
 	validation.RegisterCharParamValidationFunc(keys.Zhongli, func(a action.Action, keys []string) error {
 		valid, ok := paramsFor[a]

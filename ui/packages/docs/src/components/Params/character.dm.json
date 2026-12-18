@@ -2252,6 +2252,11 @@
   "zhongli": [
     {
       "ability": "skill",
+      "param": "destroy_after",
+      "desc": "Frames from placement until enemy destruction. Default 0 disables destruction."
+    },
+    {
+      "ability": "skill",
       "param": "hold",
       "desc": "0 for Tap (default), 1 for Hold."
     },

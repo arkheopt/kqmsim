@@ -1,6 +1,8 @@
 package construct
 
 import (
+	"slices"
+
 	"github.com/genshinsim/gcsim/pkg/core/event"
 	"github.com/genshinsim/gcsim/pkg/core/glog"
 )
@@ -210,40 +212,29 @@ func (h *Handler) Expiry(t GeoConstructType) int {
 	return expiry
 }
 
-// destroy key if exist, return true if destroyed
 func (h *Handler) Destroy(key int) bool {
-	ok := false
-	// clean out expired
-	n := 0
-	for _, v := range h.constructs {
-		if v.Key() == key {
-			v.OnDestruct()
-			ok = true
-			h.log.NewEventBuildMsg(glog.LogConstructEvent, -1, destroyedMsg+v.Type().String()).
-				Write("key", v.Key()).
-				Write("type", v.Type())
-		} else {
-			h.constructs[n] = v
-			n++
+	return h.destroy(key, false)
+}
+
+func (h *Handler) DestroyByEnemy(key int) bool {
+	return h.destroy(key, true)
+}
+
+func (h *Handler) destroy(key int, byEnemy bool) bool {
+	for _, list := range []*[]Construct{&h.constructs, &h.consNoLimit} {
+		for i, v := range *list {
+			if v.Key() != key {
+				continue
+			}
+			*list = slices.Delete(*list, i, i+1)
+			if target, ok := v.(interface{ OnEnemyDestruct() }); byEnemy && ok {
+				target.OnEnemyDestruct()
+			} else {
+				v.OnDestruct()
+			}
+			h.log.NewEventBuildMsg(glog.LogConstructEvent, -1, destroyedMsg+v.Type().String()).Write("key", key).Write("type", v.Type()).Write("by_enemy", byEnemy)
+			return true
 		}
 	}
-	h.constructs = h.constructs[:n]
-	if ok {
-		return ok
-	}
-	n = 0
-	for i, v := range h.consNoLimit {
-		if v.Key() == key {
-			h.consNoLimit[i].OnDestruct()
-			ok = true
-			h.log.NewEventBuildMsg(glog.LogConstructEvent, -1, destroyedMsg+v.Type().String()).
-				Write("key", v.Key()).
-				Write("type", v.Type())
-		} else {
-			h.consNoLimit[n] = v
-			n++
-		}
-	}
-	h.consNoLimit = h.consNoLimit[:n]
-	return ok
+	return false
 }

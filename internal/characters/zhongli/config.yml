@@ -26,6 +26,13 @@ talents:
 
 docs:
   fields:
+    .zhongli.accord: Whether Accord is active.
+    .zhongli.stele-count: Number of active Stone Steles excluding Outcrops.
+    .zhongli.outcrop-count: Number of active Outcrops.
+    .zhongli.lithic-unity: Whether the active character has Lithic Unity.
+    .zhongli.lithic-count: Number of nearby Steles and Outcrops granting Lithic Unity.
+    .zhongli.c4-active: Whether the C4 HP bonus is active.
+    .zhongli.c6-ready: Whether the active character has Splendorous Heavens.
     .zhongli.shielded: Evaluates to 1 if player is currently shielded
   frames:
     - count: https://docs.google.com/spreadsheets/d/1NPOothWseChb-OzOHQqunBdi-M3udmQPqPop0kf7H-w/edit?usp=sharing
@@ -102,6 +109,7 @@ abilities:
     params:
       hold: 0 for Tap (default), 1 for Hold.
       hold_nostele: If 1, no Stone Stele will be created (i.e. shield only) and Hold will be performed. Default 0.
+      destroy_after: Frames from placement until enemy destruction. Default 0 disables destruction.
     hitbox:
       - name: E-Stele
         note: Stele spawns at the same position.
