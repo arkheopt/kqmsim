@@ -33,6 +33,7 @@ type Request = {
 	config: string;
 	options: string;
 	character?: string;
+	finalIterations?: number;
 };
 type Task = {
 	module?: WebAssembly.Module;
@@ -149,6 +150,23 @@ async function optimize(data: Request) {
 	}
 }
 
+function withIterations(config: string, count: number) {
+	if (!Number.isInteger(count) || count < 1 || count > 2147483647)
+		throw new Error("Invalid final iteration count.");
+	let found = false;
+	const updated = config.replace(
+		/#[^\n]*|"(?:\\.|[^"\\])*"|\boptions\b[^;#]*;/gi,
+		(statement) => {
+			if (!/^options\b/i.test(statement)) return statement;
+			return statement.replace(/(\biteration\s*=\s*)\d+\b/gi, (_, prefix) => {
+				found = true;
+				return prefix + count;
+			});
+		},
+	);
+	return found ? updated : "options iteration=" + count + ";\n" + config;
+}
+
 function score(config: string, name: string) {
 	const setup = JSON.parse(initializeAggregator(config));
 	if (setup.error) throw new Error(setup.error);
@@ -197,6 +215,8 @@ self.onmessage = async ({ data }: MessageEvent<Request | Task>) => {
 		const result = JSON.parse(await optimize(data));
 		if (result.error) throw new Error(result.error);
 		if (!result.config) throw new Error("No optimized config was returned.");
+		if (data.character && data.finalIterations !== undefined)
+			result.config = withIterations(result.config, data.finalIterations);
 		const validation = JSON.parse(validateConfig(result.config));
 		if (validation.error) throw new Error(validation.error);
 		send({

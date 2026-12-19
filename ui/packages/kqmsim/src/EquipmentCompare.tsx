@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import artifacts from "../../ui/src/data/artifact.dm.json";
 import characters from "../../ui/src/data/character.dm.json";
 import weapons from "../../ui/src/data/weapon.dm.json";
-import { equip, type Choice } from "./equipment";
+import { critCirclet, equip, type Choice } from "./equipment";
 import type { OptimizerMessage } from "./optimizer.worker";
 import { OptimizerFields, optimizerOptions } from "./SubstatOptimizer";
 
@@ -23,7 +23,13 @@ type Props = {
 	onApply: (config: string) => void;
 };
 type Entry = { label: string; item?: Choice };
-type Row = { label: string; config: string; team: number; personal: number };
+type Row = {
+	circlet: string;
+	label: string;
+	config: string;
+	team: number;
+	personal: number;
+};
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const input =
 	"rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink min-w-0";
@@ -38,9 +44,9 @@ function CopyCsv({ heading, rows }: { heading: string; rows: Row[] }) {
 	function csv() {
 		const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
 		return [
-			[heading, "Team DPS", "Personal DPS", "GCSL"].join(","),
-			...rows.map(({ label, team, personal, config }) =>
-				[quote(label), team, personal, quote(config)].join(","),
+			[heading, "Circlet", "Team DPS", "Personal DPS", "GCSL"].join(","),
+			...rows.map(({ label, circlet, team, personal, config }) =>
+				[quote(label), circlet, team, personal, quote(config)].join(","),
 			),
 		].join("\r\n");
 	}
@@ -135,7 +141,13 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 	function compare(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		if (active.current || !choices.length) return;
-		const options = optimizerOptions(new FormData(e.currentTarget));
+		const form = new FormData(e.currentTarget);
+		const finalIterations = form.get("finalIterations")
+			? Number(form.get("finalIterations"))
+			: undefined;
+		const options =
+			optimizerOptions(form) +
+			(form.has("autoCirclet") ? ";auto_circlet=" + (index + 1) : "");
 		const equipped =
 			isWeapon && char.weapon?.name
 				? `${title("weapon", char.weapon.name)} R${char.weapon.refine}`
@@ -175,9 +187,15 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 					const dps = data.dps;
 					if (!dps) return failed("DPS unavailable.");
 					setRows((prev) =>
-						[...prev, { label, config: data.config, ...dps }].sort(
-							(a, b) => b.team - a.team,
-						),
+						[
+							...prev,
+							{
+								label,
+								circlet: critCirclet(data.config, name) || "Unchanged",
+								config: data.config,
+								...dps,
+							},
+						].sort((a, b) => b.team - a.team),
 					);
 					run(i + 1);
 				};
@@ -189,6 +207,7 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 					config: cfg,
 					options,
 					character: name,
+					finalIterations,
 				});
 			} catch (error) {
 				failed(String(error));
@@ -205,7 +224,8 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 				<DialogTitle>Compare equipment</DialogTitle>
 				<DialogDescription>
 					Each build starts from the editor, optimizes the team’s substats and
-					simulates the resulting GCSL. Main stats and rotation stay the same.
+					simulates the resulting GCSL. Only the selected character’s CRIT
+					circlet can change.
 				</DialogDescription>
 			</DialogHeader>
 			<form className="grid min-w-0 gap-3" onSubmit={compare}>
@@ -331,6 +351,42 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 						/>
 						Include current equipment
 					</label>
+					<label className="flex items-center justify-between gap-3">
+						<span>
+							Final iterations per build
+							<span className="block text-g-sm text-g-ink-dim">
+								Leave blank to use the GCSL setting (default 1,000). Optimizer
+								samples stay the same.
+							</span>
+						</span>
+						<input
+							type="number"
+							name="finalIterations"
+							min={1}
+							max={2147483647}
+							step={1}
+							placeholder="GCSL"
+							className={input + " w-28"}
+						/>
+					</label>
+					{critCirclet(config, name) && (
+						<label className="flex items-start gap-2">
+							<input
+								type="checkbox"
+								className="mt-1"
+								name="autoCirclet"
+								defaultChecked
+							/>
+							<span>
+								Auto-select CRIT circlet
+								<span className="block text-g-sm text-g-ink-dim">
+									Choose CRIT Rate or CRIT DMG before optimizing each build,
+									including current equipment. Assumes active conditional CRIT
+									bonuses.
+								</span>
+							</span>
+						</label>
+					)}
 					<details>
 						<summary className="cursor-pointer text-g-accent">
 							Optimizer settings
@@ -376,6 +432,7 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 						<thead className="text-g-ink-dim">
 							<tr>
 								<th>{heading}</th>
+								<th>Circlet</th>
 								<th className="text-right">Team DPS ↓</th>
 								<th className="text-right">Personal DPS</th>
 								<th className="text-right">GCSL</th>
@@ -385,6 +442,7 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 							{rows.map((row) => (
 								<tr key={row.label} className="border-t border-g-line">
 									<td className="py-3">{row.label}</td>
+									<td>{row.circlet}</td>
 									<td className="text-right text-g-accent">
 										{number.format(row.team)}
 									</td>

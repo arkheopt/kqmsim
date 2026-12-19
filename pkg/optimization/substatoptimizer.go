@@ -50,6 +50,7 @@ func optimizeSubstats(cfg, options string, logger *zap.SugaredLogger, verbose bo
 		"indiv_liquid_cap":      10,
 		"fixed_substats_count":  2,
 		"fast":                  0,
+		"auto_circlet":          0,
 		"verbose":               0,
 		"fine_tune":             1,
 		"show_substat_scalars":  1,
@@ -73,6 +74,20 @@ func optimizeSubstats(cfg, options string, logger *zap.SugaredLogger, verbose bo
 	}
 	if len(simcfg.Characters) == 0 || len(simcfg.Characters) != len(regexpLineMainstat.FindAllString(clean, -1)) {
 		return "", errInvalidStats
+	}
+	if slot := int(settings["auto_circlet"]); slot > 0 {
+		balanced, err := balanceCirclet(clean, simcfg, slot-1, int(settings["fixed_substats_count"]))
+		if err != nil {
+			return "", err
+		}
+		if balanced != clean {
+			clean = balanced
+			file = ast.NewFile()
+			simcfg, gcsl, err = simulator.Parse(file, clean)
+			if err != nil {
+				return "", err
+			}
+		}
 	}
 	if runtime.GOARCH == "wasm" {
 		// Parallelism in WASM comes from separate browser workers.
