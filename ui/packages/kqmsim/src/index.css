@@ -1,6 +1,13 @@
 @import "../../components/src/index.css";
 @source ".";
+:root {
+  --g-font-body: "Comic Sans MS", "Comic Sans", "Comic Neue", cursive;
+  --g-font-display: var(--g-font-body);
+  --font-sans: var(--g-font-body);
+}
+
 [data-theme="sim"] {
+  font-family: var(--g-font-body);
   color-scheme: dark;
   --g-bg: #091221;
   --g-surface: #111f33;
