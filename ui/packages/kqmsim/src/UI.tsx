@@ -16,6 +16,7 @@ import { dynamicKey } from "@gcsim/localization";
 import {
 	Button,
 	Dialog,
+	DropdownMenuItem,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
@@ -28,6 +29,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { teamCharacters } from "./characters";
 import { downloadSample } from "./downloadSample";
+import { EquipmentCompare } from "./EquipmentCompare";
 import { SubstatOptimizer } from "./SubstatOptimizer";
 
 export function UI({
@@ -60,6 +62,7 @@ function Workspace({ settings }: { settings: ReactNode }) {
 		defaultEditorPrefs,
 	);
 	const [tab, setTab] = useState("simulator");
+	const [compareOpen, setCompareOpen] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const { isValid, error: configError, parsedTeam } = useValidation(config);
 	const [share, setShare] = useState("");
@@ -156,6 +159,14 @@ function Workspace({ settings }: { settings: ReactNode }) {
 					canRun={isReady && isValid && !busy}
 					busy={!isReady || busy}
 					onRun={() => start(config)}
+					toolItems={
+						<DropdownMenuItem
+							disabled={busy || !isReady || !isValid || !parsedTeam.length}
+							onSelect={() => setCompareOpen(true)}
+						>
+							Compare equipment
+						</DropdownMenuItem>
+					}
 					settings={
 						<div className="flex flex-wrap gap-2">
 							<Button variant="outline" onClick={() => setSettingsOpen(true)}>
@@ -172,6 +183,18 @@ function Workspace({ settings }: { settings: ReactNode }) {
 						</div>
 					}
 				/>
+			)}
+			{compareOpen && (
+				<Dialog open onOpenChange={setCompareOpen}>
+					<EquipmentCompare
+						config={config}
+						team={parsedTeam}
+						onApply={(cfg) => {
+							setCompareOpen(false);
+							setConfig(cfg);
+						}}
+					/>
+				</Dialog>
 			)}
 			{tab === "results" && (
 				<>

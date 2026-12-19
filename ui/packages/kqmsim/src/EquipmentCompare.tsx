@@ -1,0 +1,391 @@
+import { dynamicKey } from "@gcsim/localization";
+import {
+	Button,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+	DialogDescription,
+	Spinner,
+} from "@gcsim/primitives";
+import type { model } from "@gcsim/types";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import artifacts from "../../ui/src/data/artifact.dm.json";
+import characters from "../../ui/src/data/character.dm.json";
+import weapons from "../../ui/src/data/weapon.dm.json";
+import { equip, type Choice } from "./equipment";
+import type { OptimizerMessage } from "./optimizer.worker";
+import { OptimizerFields, optimizerOptions } from "./SubstatOptimizer";
+
+type Props = {
+	config: string;
+	team: model.Character[];
+	onApply: (config: string) => void;
+};
+type Entry = { label: string; item?: Choice };
+type Row = { label: string; config: string; team: number; personal: number };
+const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const input =
+	"rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink min-w-0";
+
+export function EquipmentCompare({ config, team, onApply }: Props) {
+	const { t } = useTranslation();
+	const [index, setIndex] = useState(0);
+	const [kind, setKind] = useState<Choice["kind"]>("weapon");
+	const [query, setQuery] = useState("");
+	const [refine, setRefine] = useState(1);
+	const [second, setSecond] = useState("");
+	const [choices, setChoices] = useState<Entry[]>([]);
+	const [baseline, setBaseline] = useState(true);
+	const [progress, setProgress] = useState("");
+	const [errors, setErrors] = useState<string[]>([]);
+	const [rows, setRows] = useState<Row[]>([]);
+	const [view, setView] = useState<Row>();
+	const [copied, setCopied] = useState(false);
+	const active = useRef<Worker | null>(null);
+	useEffect(
+		() => () => {
+			active.current?.terminate();
+			active.current = null;
+		},
+		[],
+	);
+	const char = team[index];
+	const name = char.name!;
+	const weaponClass =
+		characters.data[name as keyof typeof characters.data]?.weapon_class;
+	const isWeapon = kind === "weapon";
+	const count = choices.length + Number(baseline);
+	function title(type: string, key: string) {
+		return t(dynamicKey(`game:${type}_names.${key}`), {
+			defaultValue: key,
+		});
+	}
+	const keys = isWeapon
+		? Object.values(weapons.data)
+				.filter((w) => w.weapon_class === weaponClass)
+				.map((w) => w.key)
+		: Object.keys(artifacts.data);
+	const items = keys
+		.map((key) => ({ key, name: title(kind, key) }))
+		.sort((a, b) => a.name.localeCompare(b.name));
+	const filtered = items.filter(
+		(x) =>
+			(isWeapon || x.key !== second) &&
+			`${x.name} ${x.key}`.toLowerCase().includes(query.trim().toLowerCase()),
+	);
+	function clear() {
+		setChoices([]);
+		setQuery("");
+		setRows([]);
+		setErrors([]);
+		setView(undefined);
+	}
+	function stop() {
+		active.current?.terminate();
+		active.current = null;
+		setProgress("");
+	}
+	function compare(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		if (active.current || !choices.length) return;
+		const options = optimizerOptions(new FormData(e.currentTarget));
+		const equipped =
+			isWeapon && char.weapon?.name
+				? `${title("weapon", char.weapon.name)} R${char.weapon.refine}`
+				: Object.entries(char.sets ?? {})
+						.map(([key, n]) => `${title("artifact", key)} (${n}pc)`)
+						.join(" + ");
+		const queue = baseline
+			? [
+					{ label: equipped ? `${equipped} · Current` : "Current equipment" },
+					...choices,
+				]
+			: choices;
+		setRows([]);
+		setView(undefined);
+		setErrors([]);
+		function run(i: number) {
+			if (i >= queue.length) return stop();
+			const { label, item }: Entry = queue[i];
+			const prefix = `${i + 1} / ${queue.length} · ${label} · `;
+			setProgress(`${prefix}Loading optimizer…`);
+			function failed(message: string) {
+				stop();
+				setErrors((prev) => [...prev, `${label} — ${message}`]);
+				run(i + 1);
+			}
+			try {
+				const cfg = item ? equip(config, char, item) : config;
+				const worker =
+					active.current ??
+					new Worker(new URL("./optimizer.worker.ts", import.meta.url));
+				active.current = worker;
+				worker.onmessage = ({ data }: MessageEvent<OptimizerMessage>) => {
+					if (active.current !== worker) return;
+					if (data.type === "progress")
+						return setProgress(prefix + data.message);
+					if (data.type === "error") return failed(data.message);
+					const dps = data.dps;
+					if (!dps) return failed("DPS unavailable.");
+					setRows((prev) =>
+						[...prev, { label, config: data.config, ...dps }].sort(
+							(a, b) => b.team - a.team,
+						),
+					);
+					run(i + 1);
+				};
+				worker.onerror = (e) => {
+					if (active.current === worker) failed(e.message || "Worker failed.");
+				};
+				worker.postMessage({
+					wasm: import.meta.env.VITE_WASM_URL,
+					config: cfg,
+					options,
+					character: name,
+				});
+			} catch (error) {
+				failed(String(error));
+			}
+		}
+		run(0);
+	}
+	return (
+		<DialogContent
+			className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl"
+			onInteractOutside={(e) => e.preventDefault()}
+		>
+			<DialogHeader>
+				<DialogTitle>Compare equipment</DialogTitle>
+				<DialogDescription>
+					Each build starts from the editor, optimizes the team’s substats and
+					simulates the resulting GCSL. Main stats and rotation stay the same.
+				</DialogDescription>
+			</DialogHeader>
+			<form className="grid min-w-0 gap-3" onSubmit={compare}>
+				<fieldset disabled={!!progress} className="grid min-w-0 gap-3">
+					<div className="flex flex-wrap gap-2">
+						<select
+							className={input}
+							aria-label="Character"
+							value={index}
+							onChange={(e) => {
+								setIndex(+e.target.value);
+								clear();
+							}}
+						>
+							{team.map((c, i) => (
+								<option key={c.name} value={i}>
+									{title("character", c.name!)}
+								</option>
+							))}
+						</select>
+						<select
+							className={input}
+							aria-label="Equipment"
+							value={kind}
+							onChange={(e) => {
+								setKind(e.target.value as Choice["kind"]);
+								clear();
+							}}
+						>
+							<option value="weapon">Weapons</option>
+							<option value="artifact">Artifacts</option>
+						</select>
+						{isWeapon ? (
+							<select
+								className={input}
+								aria-label="Refinement"
+								value={refine}
+								onChange={(e) => setRefine(+e.target.value)}
+							>
+								{[1, 2, 3, 4, 5].map((n) => (
+									<option key={n} value={n}>
+										R{n}
+									</option>
+								))}
+							</select>
+						) : (
+							<select
+								className={`${input} flex-1`}
+								aria-label="Set combination"
+								value={second}
+								onChange={(e) => setSecond(e.target.value)}
+							>
+								<option value="">4-piece sets</option>
+								{items.map((x) => (
+									<option key={x.key} value={x.key}>
+										2pc {x.name} + 2pc…
+									</option>
+								))}
+							</select>
+						)}
+					</div>
+					<input
+						className={input}
+						type="search"
+						placeholder={
+							isWeapon ? "Search compatible weapons" : "Search artifact sets"
+						}
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+					/>
+					<div className="grid max-h-44 grid-cols-1 gap-1 overflow-y-auto rounded-g-input border border-g-line p-2 sm:grid-cols-2">
+						{filtered.map((x) => {
+							const label = isWeapon
+								? `${x.name} R${refine}`
+								: second
+									? `${x.name} + ${title(kind, second)}`
+									: `${x.name} (4pc)`;
+							const item: Choice = isWeapon
+								? { kind, key: x.key, refine }
+								: { kind, key: x.key, second };
+							const selected = choices.some((c) => c.label === label);
+							return (
+								<label
+									key={x.key}
+									className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-g-sm hover:bg-g-canvas"
+								>
+									<input
+										type="checkbox"
+										checked={selected}
+										onChange={() =>
+											setChoices(
+												selected
+													? choices.filter((c) => c.label !== label)
+													: [...choices, { label, item }],
+											)
+										}
+									/>
+									{x.name}
+								</label>
+							);
+						})}
+						{!filtered.length && <span>No matching equipment found.</span>}
+					</div>
+					{!!choices.length && (
+						<div className="flex flex-wrap gap-2">
+							{choices.map((c) => (
+								<button
+									type="button"
+									className="rounded-full border border-g-line px-3 py-1 text-g-sm text-g-accent"
+									key={c.label}
+									onClick={() => setChoices(choices.filter((x) => x !== c))}
+								>
+									{c.label} ×
+								</button>
+							))}
+						</div>
+					)}
+					<label className="flex items-center gap-2">
+						<input
+							type="checkbox"
+							checked={baseline}
+							onChange={(e) => setBaseline(e.target.checked)}
+						/>
+						Include current equipment
+					</label>
+					<details>
+						<summary className="cursor-pointer text-g-accent">
+							Optimizer settings
+						</summary>
+						<div className="mt-3 grid gap-3">
+							<OptimizerFields />
+						</div>
+					</details>
+				</fieldset>
+				<div className="flex items-center justify-between gap-3">
+					{progress ? (
+						<>
+							<span className="flex items-center gap-2 text-g-sm" role="status">
+								<Spinner />
+								{progress}
+							</span>
+							<Button type="button" variant="outline" onClick={stop}>
+								Stop
+							</Button>
+						</>
+					) : (
+						<>
+							<span className="text-g-sm text-g-ink-dim">
+								{count} {count === 1 ? "build" : "builds"} ·{" "}
+								{title("character", name)}
+							</span>
+							<Button type="submit" disabled={!choices.length}>
+								Compare
+							</Button>
+						</>
+					)}
+				</div>
+			</form>
+			{errors.map((error) => (
+				<p role="alert" key={error} className="text-g-danger">
+					{error}
+				</p>
+			))}
+			{!!rows.length && (
+				<div className="overflow-x-auto">
+					<table className="w-full text-left text-g-sm tabular-nums">
+						<thead className="text-g-ink-dim">
+							<tr>
+								<th>{isWeapon ? "Weapon" : "Artifacts"}</th>
+								<th className="text-right">Team DPS ↓</th>
+								<th className="text-right">Personal DPS</th>
+								<th className="text-right">GCSL</th>
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map((row) => (
+								<tr key={row.label} className="border-t border-g-line">
+									<td className="py-3">{row.label}</td>
+									<td className="text-right text-g-accent">
+										{number.format(row.team)}
+									</td>
+									<td className="text-right">{number.format(row.personal)}</td>
+									<td className="text-right">
+										<button
+											type="button"
+											className="cursor-pointer pl-3 text-g-accent underline"
+											onClick={() => {
+												setView(row);
+												setCopied(false);
+											}}
+										>
+											View
+										</button>
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+			{view && (
+				<div className="grid gap-2">
+					<strong>{view.label}</strong>
+					<textarea
+						readOnly
+						aria-label="Optimized GCSL"
+						className={`${input} h-44 w-full font-mono text-sm`}
+						value={view.config}
+						onFocus={(e) => e.target.select()}
+					/>
+					<div className="flex justify-end gap-2">
+						<Button
+							variant="outline"
+							onClick={async () => {
+								await navigator.clipboard.writeText(view.config);
+								setCopied(true);
+							}}
+						>
+							{copied ? "Copied" : "Copy GCSL"}
+						</Button>
+						<Button disabled={!!progress} onClick={() => onApply(view.config)}>
+							Apply to editor
+						</Button>
+					</div>
+				</div>
+			)}
+		</DialogContent>
+	);
+}

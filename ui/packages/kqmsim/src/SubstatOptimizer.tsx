@@ -23,6 +23,55 @@ const fields = [
 	["fixed_substats_count", "Fixed rolls per stat", 2],
 ] as const;
 
+export function optimizerOptions(values: FormData) {
+	return [
+		`fast=${Number(values.has("fast"))}`,
+		...fields.map(([name]) => `${name}=${values.get(name)}`),
+		`fine_tune=${Number(values.has("fine_tune"))}`,
+		`show_substat_scalars=${Number(values.has("show_substat_scalars"))}`,
+	].join(";");
+}
+export function OptimizerFields() {
+	return (
+		<>
+			<p className="text-g-sm text-g-ink-dim">
+				Each character needs a separate main stat line starting with{" "}
+				<code>hp=4780</code> (5★) or <code>hp=3571</code> (4★).
+			</p>
+			<label className="flex items-start gap-2">
+				<input type="checkbox" className="mt-1" name="fast" />
+				<span>
+					Fast mode
+					<span className="block text-g-sm text-g-ink-dim">
+						Uses 20% of the samples. Results may vary more between runs.
+					</span>
+				</span>
+			</label>
+			{fields.map(([name, label, value]) => (
+				<label key={name} className="flex items-center justify-between gap-3">
+					{label}
+					<input
+						className="w-20 rounded-g-input border border-g-line bg-g-canvas px-2 py-1 text-g-ink"
+						type="number"
+						required
+						min={name === "indiv_liquid_cap" ? 1 : 0}
+						step={1}
+						name={name}
+						defaultValue={value}
+					/>
+				</label>
+			))}
+			<label className="flex items-center gap-2">
+				<input type="checkbox" name="fine_tune" defaultChecked />
+				Fine-tune energy recharge and damage
+			</label>
+			<label className="flex items-center gap-2">
+				<input type="checkbox" name="show_substat_scalars" defaultChecked />
+				Show rolls as multipliers
+			</label>
+		</>
+	);
+}
 export function SubstatOptimizer({ config, disabled, onApply }: Props) {
 	const [open, setOpen] = useState(false);
 	const [progress, setProgress] = useState("");
@@ -48,12 +97,7 @@ export function SubstatOptimizer({ config, disabled, onApply }: Props) {
 		event.preventDefault();
 		if (current.current || disabled) return;
 		const values = new FormData(event.currentTarget);
-		const options = [
-			`fast=${Number(values.has("fast"))}`,
-			...fields.map(([name]) => `${name}=${values.get(name)}`),
-			`fine_tune=${Number(values.has("fine_tune"))}`,
-			`show_substat_scalars=${Number(values.has("show_substat_scalars"))}`,
-		].join(";");
+		const options = optimizerOptions(values);
 		setError("");
 		setProgress("Loading optimizer…");
 		try {
@@ -121,48 +165,7 @@ export function SubstatOptimizer({ config, disabled, onApply }: Props) {
 					</DialogHeader>
 					<form onSubmit={optimize} hidden={Boolean(result)}>
 						<fieldset disabled={Boolean(progress)} className="grid gap-3">
-							<p className="text-g-sm text-g-ink-dim">
-								Each character needs a separate main stat line starting with{" "}
-								<code>hp=4780</code> (5★) or <code>hp=3571</code> (4★).
-							</p>
-							<label className="flex items-start gap-2">
-								<input type="checkbox" className="mt-1" name="fast" />
-								<span>
-									Fast mode
-									<span className="block text-g-sm text-g-ink-dim">
-										Uses 20% of the samples. Results may vary more between runs.
-									</span>
-								</span>
-							</label>
-							{fields.map(([name, label, value]) => (
-								<label
-									key={name}
-									className="flex items-center justify-between gap-3"
-								>
-									{label}
-									<input
-										className="w-20 rounded-g-input border border-g-line bg-g-canvas px-2 py-1 text-g-ink"
-										type="number"
-										required
-										min={name === "indiv_liquid_cap" ? 1 : 0}
-										step={1}
-										name={name}
-										defaultValue={value}
-									/>
-								</label>
-							))}
-							<label className="flex items-center gap-2">
-								<input type="checkbox" name="fine_tune" defaultChecked />
-								Fine-tune energy recharge and damage
-							</label>
-							<label className="flex items-center gap-2">
-								<input
-									type="checkbox"
-									name="show_substat_scalars"
-									defaultChecked
-								/>
-								Show rolls as multipliers
-							</label>
+							<OptimizerFields />
 						</fieldset>
 						{error && (
 							<p

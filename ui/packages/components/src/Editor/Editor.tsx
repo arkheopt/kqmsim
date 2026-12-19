@@ -23,6 +23,7 @@ export const Editor = ({
 	error,
 	parsedTeam,
 	settings,
+	toolItems,
 	teamCharacters,
 	showThemeSelector = false,
 	showHelpers = true,
@@ -130,11 +131,9 @@ export const Editor = ({
 				</div>
 				<div className="flex basis-full flex-row flex-wrap gap-1 p-1 sm:basis-2/3">
 					{showHelpers ? (
-						<HelperTools
-							toggles={toggles}
-							onToggle={toggle}
-							className="flex-1"
-						/>
+						<HelperTools toggles={toggles} onToggle={toggle} className="flex-1">
+							{toolItems}
+						</HelperTools>
 					) : null}
 					<Button className="flex-1" onClick={onRun} disabled={!canRun}>
 						{busy ? <Spinner /> : <Play />}

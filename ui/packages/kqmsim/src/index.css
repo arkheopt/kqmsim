@@ -1,7 +1,14 @@
 @import "../../components/src/index.css";
 @source ".";
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
 :root {
-  --g-font-body: "Comic Sans MS", "Comic Sans", "Comic Neue", cursive;
+  --g-font-body: "Nunito", sans-serif;
   --g-font-display: var(--g-font-body);
   --font-sans: var(--g-font-body);
 }

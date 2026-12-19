@@ -13,12 +13,14 @@ export interface HelperToolsProps {
 	toggles: EditorToggles;
 	onToggle: (key: keyof EditorToggles) => void;
 	className?: string;
+	children?: React.ReactNode;
 }
 
 export function HelperTools({
 	toggles,
 	onToggle,
 	className,
+	children,
 }: HelperToolsProps) {
 	const { t } = useTranslation();
 	return (
@@ -55,6 +57,7 @@ export function HelperTools({
 					<HelpCircle />
 					{t("simple.tips")}
 				</DropdownMenuCheckboxItem>
+			{children}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

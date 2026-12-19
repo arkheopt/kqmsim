@@ -19,6 +19,7 @@ export interface EditorProps {
 	error: string | null;
 	parsedTeam: model.Character[];
 	settings?: React.ReactNode;
+	toolItems?: React.ReactNode;
 	teamCharacters?: TeamComposerCharacterSource;
 	showThemeSelector?: boolean;
 	showHelpers?: boolean;

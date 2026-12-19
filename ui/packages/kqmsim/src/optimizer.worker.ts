@@ -11,7 +11,11 @@ declare function optimizeSubstats(
 export type OptimizerMessage =
 	| { type: "progress"; message: string }
 	| { type: "error"; message: string }
-	| { type: "result"; config: string };
+	| {
+			type: "result";
+			config: string;
+			dps?: { team: number; personal: number };
+	  };
 
 function send(message: OptimizerMessage) {
 	self.postMessage(message);
@@ -24,7 +28,12 @@ function fail(reason: unknown) {
 	});
 }
 
-type Request = { wasm: string; config: string; options: string };
+type Request = {
+	wasm: string;
+	config: string;
+	options: string;
+	character?: string;
+};
 type Task = {
 	module?: WebAssembly.Module;
 	clean: string;
@@ -84,12 +93,19 @@ function workerCount() {
 	return Math.min(memory && memory <= 4 ? 2 : 5, Math.floor(cores / 2));
 }
 
-async function optimize(data: Request) {
-	const response = await fetch(data.wasm);
+let loaded: WebAssembly.Module | undefined;
+async function load(wasm: string) {
+	if (loaded) return loaded;
+	const response = await fetch(wasm);
 	if (!response.ok) throw new Error("Could not load the simulator.");
 	// Share the compiled module, never download or compile a copy per core.
 	const module = await WebAssembly.compileStreaming(response);
 	await start(module);
+	loaded = module;
+	return module;
+}
+async function optimize(data: Request) {
+	const module = await load(data.wasm);
 	const workers = workerCount();
 	const progress = (message: string) => send({ type: "progress", message });
 	if (workers === 1)
@@ -133,6 +149,36 @@ async function optimize(data: Request) {
 	}
 }
 
+function score(config: string, name: string) {
+	const setup = JSON.parse(initializeAggregator(config));
+	if (setup.error) throw new Error(setup.error);
+	const index = setup.character_details.findIndex(
+		(c: { name: string }) => c.name === name,
+	);
+	const iterations = setup.simulator_settings.iterations ?? 1000;
+	if (index < 0 || iterations < 1)
+		throw new Error("Check the selected character and simulation iterations.");
+	for (let i = 0; i < iterations; i++) {
+		if (i % Math.ceil(iterations / 100) === 0)
+			send({
+				type: "progress",
+				message: `Simulating ${i + 1} / ${iterations}`,
+			});
+		const sample = simulate();
+		const error = typeof sample === "string" ? sample : aggregate(sample);
+		if (error) throw new Error(JSON.parse(error).error);
+	}
+	const result = JSON.parse(flush());
+	if (result.error) throw new Error(result.error);
+	const team = result.stats.dps?.mean;
+	const personal = result.stats.character_dps?.[index]?.mean;
+	if (!Number.isFinite(team) || !Number.isFinite(personal))
+		throw new Error(
+			"Missing team or character DPS. Check the statistics settings.",
+		);
+	return { team, personal };
+}
+
 self.onmessage = async ({ data }: MessageEvent<Request | Task>) => {
 	try {
 		if ("batch" in data) {
@@ -153,7 +199,11 @@ self.onmessage = async ({ data }: MessageEvent<Request | Task>) => {
 		if (!result.config) throw new Error("No optimized config was returned.");
 		const validation = JSON.parse(validateConfig(result.config));
 		if (validation.error) throw new Error(validation.error);
-		send({ type: "result", config: result.config });
+		send({
+			type: "result",
+			config: result.config,
+			dps: data.character ? score(result.config, data.character) : undefined,
+		});
 	} catch (error) {
 		fail(error);
 	}
