@@ -28,6 +28,51 @@ const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const input =
 	"rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink min-w-0";
 
+function CopyCsv({ heading, rows }: { heading: string; rows: Row[] }) {
+	const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+	useEffect(() => {
+		if (status !== "copied") return;
+		const timer = setTimeout(() => setStatus("idle"), 2000);
+		return () => clearTimeout(timer);
+	}, [status]);
+	function csv() {
+		const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+		return [
+			[heading, "Team DPS", "Personal DPS", "GCSL"].join(","),
+			...rows.map(({ label, team, personal, config }) =>
+				[quote(label), team, personal, quote(config)].join(","),
+			),
+		].join("\r\n");
+	}
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(csv());
+			setStatus("copied");
+		} catch {
+			setStatus("manual");
+		}
+	}
+	return (
+		<div className="mb-2 grid justify-items-end gap-2">
+			<Button type="button" variant="outline" onClick={copy}>
+				{status === "copied" ? "CSV copied" : "Copy CSV"}
+			</Button>
+			{status === "manual" && (
+				<label className="w-full text-g-sm">
+					Clipboard unavailable. Select the CSV below to copy it manually.
+					<textarea
+						aria-label="Results CSV"
+						readOnly
+						className={input + " w-full font-mono"}
+						value={csv()}
+						onFocus={(event) => event.target.select()}
+					/>
+				</label>
+			)}
+		</div>
+	);
+}
+
 export function EquipmentCompare({ config, team, onApply }: Props) {
 	const { t } = useTranslation();
 	const [index, setIndex] = useState(0);
@@ -55,6 +100,7 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 	const weaponClass =
 		characters.data[name as keyof typeof characters.data]?.weapon_class;
 	const isWeapon = kind === "weapon";
+	const heading = isWeapon ? "Weapon" : "Artifacts";
 	const count = choices.length + Number(baseline);
 	function title(type: string, key: string) {
 		return t(dynamicKey(`game:${type}_names.${key}`), {
@@ -325,10 +371,11 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 			))}
 			{!!rows.length && (
 				<div className="overflow-x-auto">
+					<CopyCsv key={rows.length} heading={heading} rows={rows} />
 					<table className="w-full text-left text-g-sm tabular-nums">
 						<thead className="text-g-ink-dim">
 							<tr>
-								<th>{isWeapon ? "Weapon" : "Artifacts"}</th>
+								<th>{heading}</th>
 								<th className="text-right">Team DPS ↓</th>
 								<th className="text-right">Personal DPS</th>
 								<th className="text-right">GCSL</th>
