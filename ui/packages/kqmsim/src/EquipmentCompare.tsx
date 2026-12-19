@@ -34,43 +34,89 @@ const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const input =
 	"rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink min-w-0";
 
-function CopyCsv({ heading, rows }: { heading: string; rows: Row[] }) {
-	const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+type Format = "table" | "csv";
+
+function CopyResults({ heading, rows }: { heading: string; rows: Row[] }) {
+	const [copied, setCopied] = useState<Format>();
+	const [manual, setManual] = useState("");
 	useEffect(() => {
-		if (status !== "copied") return;
-		const timer = setTimeout(() => setStatus("idle"), 2000);
+		if (!copied) return;
+		const timer = setTimeout(() => setCopied(undefined), 2000);
 		return () => clearTimeout(timer);
-	}, [status]);
-	function csv() {
-		const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
-		return [
-			[heading, "Circlet", "Team DPS", "Personal DPS", "GCSL"].join(","),
-			...rows.map(({ label, circlet, team, personal, config }) =>
-				[quote(label), circlet, team, personal, quote(config)].join(","),
-			),
-		].join("\r\n");
-	}
-	async function copy() {
+	}, [copied]);
+
+	async function copy(format: Format) {
+		const data = [
+			[heading, "Circlet", "Team DPS", "Personal DPS", "GCSL"],
+			...rows.map(({ label, circlet, team, personal, config }) => [
+				label,
+				circlet,
+				String(team),
+				String(personal),
+				config,
+			]),
+		];
+		const separator = format === "table" ? "\t" : ",";
+		const text = data
+			.map((row) =>
+				row
+					.map((value) =>
+						value.includes(separator) || /["\r\n]/.test(value)
+							? '"' + value.replaceAll('"', '""') + '"'
+							: value,
+					)
+					.join(separator),
+			)
+			.join("\r\n");
+		setManual("");
+		setCopied(undefined);
 		try {
-			await navigator.clipboard.writeText(csv());
-			setStatus("copied");
+			const table = document.createElement("table");
+			for (const values of data) {
+				const row = table.insertRow();
+				for (const value of values) {
+					const cell = row.insertCell();
+					for (const [i, line] of value.split(/\r\n?|\n/).entries()) {
+						if (i) cell.append(document.createElement("br"));
+						cell.append(line);
+					}
+				}
+			}
+			await navigator.clipboard.write([
+				new ClipboardItem({
+					"text/plain": new Blob([text], { type: "text/plain" }),
+					"text/html": new Blob([table.outerHTML], { type: "text/html" }),
+				}),
+			]);
 		} catch {
-			setStatus("manual");
+			try {
+				await navigator.clipboard.writeText(text);
+			} catch {
+				setManual(text);
+				return;
+			}
 		}
+		setCopied(format);
 	}
+
 	return (
-		<div className="mb-2 grid justify-items-end gap-2">
-			<Button type="button" variant="outline" onClick={copy}>
-				{status === "copied" ? "CSV copied" : "Copy CSV"}
-			</Button>
-			{status === "manual" && (
+		<div className="mb-2 grid gap-2">
+			<div className="flex flex-wrap justify-end gap-2">
+				<Button type="button" variant="outline" onClick={() => copy("csv")}>
+					{copied === "csv" ? "CSV copied" : "Copy CSV"}
+				</Button>
+				<Button type="button" onClick={() => copy("table")}>
+					{copied === "table" ? "Table copied" : "Copy for spreadsheets"}
+				</Button>
+			</div>
+			{manual && (
 				<label className="w-full text-g-sm">
-					Clipboard unavailable. Select the CSV below to copy it manually.
+					Clipboard unavailable. Select the results below to copy them manually.
 					<textarea
-						aria-label="Results CSV"
+						aria-label="Results"
 						readOnly
 						className={input + " w-full font-mono"}
-						value={csv()}
+						value={manual}
 						onFocus={(event) => event.target.select()}
 					/>
 				</label>
@@ -427,7 +473,7 @@ export function EquipmentCompare({ config, team, onApply }: Props) {
 			))}
 			{!!rows.length && (
 				<div className="overflow-x-auto">
-					<CopyCsv key={rows.length} heading={heading} rows={rows} />
+					<CopyResults key={rows.length} heading={heading} rows={rows} />
 					<table className="w-full text-left text-g-sm tabular-nums">
 						<thead className="text-g-ink-dim">
 							<tr>
