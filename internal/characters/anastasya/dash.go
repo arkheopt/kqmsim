@@ -24,14 +24,32 @@ func (c *char) Dash(p map[string]int) (action.Info, error) {
 	return action.Info{
 		Frames: func(a action.Action) int {
 			switch a {
+			case action.ActionAttack:
+				return 16
 			case action.ActionJump:
 				return dashJumpLength
 			default:
 				return skillDashLength
 			}
 		},
-		AnimationLength: skillDashLength,
+		AnimationLength: 16,
 		CanQueueAfter:   dashJumpLength,
 		State:           action.DashState,
 	}, nil
+}
+
+func (c *char) Walk(p map[string]int) (action.Info, error) {
+	a, err := c.Character.Walk(p)
+	if _, explicit := p["f"]; err != nil || explicit || c.getBlessing() != honor {
+		return a, err
+	}
+	base := a.Frames
+	a.CanQueueAfter = 0
+	a.Frames = func(next action.Action) int {
+		if next == action.ActionAttack {
+			return 0
+		}
+		return base(next)
+	}
+	return a, nil
 }

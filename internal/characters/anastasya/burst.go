@@ -25,18 +25,19 @@ var (
 
 	burstHonorFrames  []int
 	burstHonorSeal    = 100
-	burstHonorHitmark = 116
+	burstHonorHitmark = 114
 	burstHonorKey     = "anastasya-burst-honor"
 
 	skillTriumphFrames []int
 
 	skillDoomFrames   [3][]int
-	skillDoomHitmarks = [3][]int{{5, 10, 15, 25, 30, 35}, {19}, {74}}
+	skillDoomHitmarks = [3][]int{{6, 12, 18, 24, 36}, {34}, {74}}
 )
 
 func init() {
 	burstFrames = frames.InitAbilSlice(109)
 	burstHonorFrames = frames.InitAbilSlice(108)
+	burstHonorFrames[action.ActionAttack] = 121
 	burstHonorFrames[action.ActionSwap] = 106
 
 	skillTriumphFrames = frames.InitAbilSlice(26)
@@ -44,6 +45,8 @@ func init() {
 	skillDoomFrames[0] = frames.InitAbilSlice(34)
 	skillDoomFrames[1] = frames.InitAbilSlice(45)
 	skillDoomFrames[2] = frames.InitAbilSlice(100)
+	skillDoomFrames[0][action.ActionAttack] = 38
+	skillDoomFrames[1][action.ActionAttack] = 50
 }
 
 func (c *char) Burst(p map[string]int) (action.Info, error) {
@@ -305,8 +308,8 @@ func (c *char) burstHonor(_ map[string]int) (action.Info, error) {
 
 	return action.Info{
 		Frames:          frames.NewAbilFunc(burstHonorFrames),
-		AnimationLength: burstHonorFrames[action.InvalidAction],
-		CanQueueAfter:   burstHonorFrames[action.ActionSkill], // earliest cancel
+		AnimationLength: burstHonorFrames[action.ActionAttack],
+		CanQueueAfter:   burstHonorFrames[action.ActionSwap],
 		State:           action.BurstState,
 	}, nil
 }
@@ -365,8 +368,8 @@ func (c *char) skillDoom(unseal int) (action.Info, error) {
 			Element:          attributes.Cryo,
 			Mult:             burstHonorSkill1[c.TalentLvlBurst()] * (1 + c.c2MultBonus()),
 		}
-		for i := range 5 {
-			c.Core.QueueAttack(ai, ap, skillDoomHitmarks[counter][i], skillDoomHitmarks[counter][i])
+		for _, hit := range skillDoomHitmarks[0][:len(skillDoomHitmarks[0])-1] {
+			c.Core.QueueAttack(ai, ap, hit, hit)
 		}
 	}
 
@@ -391,7 +394,7 @@ func (c *char) skillDoom(unseal int) (action.Info, error) {
 	c.c6OnUnseal()
 	return action.Info{
 		Frames:          frames.NewAbilFunc(skillDoomFrames[counter]),
-		AnimationLength: skillDoomFrames[counter][action.InvalidAction],
+		AnimationLength: skillDoomFrames[counter][action.ActionAttack],
 		CanQueueAfter:   skillDoomFrames[counter][action.ActionDash], // earliest cancel
 		State:           action.SkillState,
 	}, nil

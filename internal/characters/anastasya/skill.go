@@ -18,7 +18,7 @@ const (
 	skillTapKey         = "anastasya-skill-tap"
 	skillHoldKey        = "anastasya-skill-hold"
 	skillTapHitmark     = 17
-	skillHoldHitmark    = 10
+	skillHoldHitmark    = 47
 	skillFirstTickDelay = 139 - skillTapHitmark
 	skillParticleICDKey = "anastasya-particle-icd"
 )
@@ -26,6 +26,8 @@ const (
 func init() {
 	skillFrames = frames.InitAbilSlice(35)
 	skillHoldFrames = frames.InitAbilSlice(55)
+	skillHoldFrames[action.ActionBurst] = 53
+	skillHoldFrames[action.ActionAttack] = 54
 }
 
 func (c *char) Skill(p map[string]int) (action.Info, error) {
@@ -152,7 +154,7 @@ func (c *char) skillHold(_ map[string]int) (action.Info, error) {
 	return action.Info{
 		Frames:          frames.NewAbilFunc(skillHoldFrames),
 		AnimationLength: skillHoldFrames[action.InvalidAction],
-		CanQueueAfter:   skillHoldFrames[action.ActionDash], // earliest cancel
+		CanQueueAfter:   skillHoldFrames[action.ActionBurst],
 		State:           action.SkillState,
 	}, nil
 }

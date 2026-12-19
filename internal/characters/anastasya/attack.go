@@ -16,7 +16,7 @@ var (
 	attackHitmarks = [][]int{{17}, {25}, {11, 26}, {15, 24, 35}, {17}}
 
 	attackHonorFrames      [][]int
-	attackHonorHitmarks    = [][]int{{8}, {6, 6 + 14}, {14}, {12, 12 + 8, 12 + 8 + 10}, {32, 32, 32}}
+	attackHonorHitmarks    = [][]int{{12}, {7, 21}, {11}, {19, 33, 40}, {41, 51, 61}}
 	attackHonorHitHaltTime = []float64{0.02, 0.03, 0.03, 0.03, 0.03}
 )
 
@@ -33,11 +33,18 @@ func init() {
 
 	attackHonorFrames = make([][]int, normalHitNum)
 
-	attackHonorFrames[0] = frames.InitNormalCancelSlice(attackHonorHitmarks[0][0], 14)
-	attackHonorFrames[1] = frames.InitNormalCancelSlice(attackHonorHitmarks[1][1], 28)
-	attackHonorFrames[2] = frames.InitNormalCancelSlice(attackHonorHitmarks[2][0], 26)
-	attackHonorFrames[3] = frames.InitNormalCancelSlice(attackHonorHitmarks[3][2], 40)
-	attackHonorFrames[4] = frames.InitNormalCancelSlice(attackHonorHitmarks[4][0], 72)
+	attackHonorFrames[0] = frames.InitNormalCancelSlice(8, 21)
+	attackHonorFrames[0][action.ActionDash] = 3
+	attackHonorFrames[0][action.ActionBurst] = 4
+	attackHonorFrames[1] = frames.InitNormalCancelSlice(attackHonorHitmarks[1][1], 33)
+	attackHonorFrames[2] = frames.InitNormalCancelSlice(14, 25)
+	attackHonorFrames[2][action.ActionDash] = 14
+	attackHonorFrames[2][action.ActionBurst] = 9
+	attackHonorFrames[2][action.ActionWalk] = 27
+	attackHonorFrames[2][action.ActionSkill] = 2
+	attackHonorFrames[2][action.ActionSwap] = 4
+	attackHonorFrames[3] = frames.InitNormalCancelSlice(attackHonorHitmarks[3][2], 44)
+	attackHonorFrames[4] = frames.InitNormalCancelSlice(attackHonorHitmarks[4][2], 79)
 }
 
 func (c *char) Attack(p map[string]int) (action.Info, error) {
@@ -133,8 +140,8 @@ func (c *char) attackHonor(_ map[string]int) (action.Info, error) {
 
 	return action.Info{
 		Frames:          frames.NewAttackFunc(c.Character, attackHonorFrames),
-		AnimationLength: attackHonorFrames[counter][action.InvalidAction],
-		CanQueueAfter:   attackHonorHitmarks[counter][len(attackHonorHitmarks[counter])-1],
+		AnimationLength: max(attackHonorFrames[counter][action.InvalidAction], attackHonorFrames[counter][action.ActionWalk]),
+		CanQueueAfter:   min(attackHonorFrames[counter][action.ActionDash], attackHonorFrames[counter][action.ActionSkill]),
 		State:           action.NormalAttackState,
 	}, nil
 }
