@@ -40,6 +40,13 @@ const number = new Intl.NumberFormat("es-ES", {
 const input =
 	"rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink min-w-0";
 
+export function FinalWait({ config }: { config?: string }) {
+	const frames = config?.match(/(?:^|\n)\s*wait\(\s*(\d+)\s*\);\s*$/)?.[1];
+	return frames ? (
+		<span className="text-g-sm text-g-ink-dim">Final wait · {frames}f</span>
+	) : null;
+}
+
 type Format = "table" | "csv";
 
 function CopyResults({
@@ -296,6 +303,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 					config: cfg,
 					options,
 					character: name,
+					autoWait: form.has("autoWait"),
 					skipOptimization: !optimize,
 					finalIterations,
 				});
@@ -493,6 +501,21 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 							className={input + " w-28"}
 						/>
 					</label>
+					<label className="flex items-start gap-2">
+						<input
+							type="checkbox"
+							className="mt-1"
+							name="autoWait"
+							defaultChecked
+						/>
+						<span>
+							Add a final wait if it improves team DPS
+							<span className="block text-g-sm text-g-ink-dim">
+								Check up to 90 extra frames before the final run. Existing final
+								waits and fixed durations are preserved.
+							</span>
+						</span>
+					</label>
 					{!comboMode && critCirclet(config, name) && (
 						<label className="flex items-start gap-2">
 							<input
@@ -573,7 +596,10 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 							{rows.map((row) => (
 								<tr key={row.label} className="border-t border-g-line">
 									<td className="py-3">{row.label}</td>
-									<td>{row.detail}</td>
+									<td>
+										<div>{row.detail}</div>
+										<FinalWait config={row.config} />
+									</td>
 									<td className="text-right text-g-accent">
 										{number.format(row.team)}
 									</td>

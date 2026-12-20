@@ -13,6 +13,7 @@ export class WasmExecutor implements Executor {
 	private workerCount: number;
 	private isRunning: boolean;
 	private runStarted: number;
+	public autoWait = false;
 
 	constructor(wasm: string) {
 		this.wasmPath = wasm;
@@ -121,34 +122,32 @@ export class WasmExecutor implements Executor {
 		let maxIterations = 0;
 
 		// 2. Initialize Aggregator & Workers
-		const initialized = created.then(() => {
-			const promises: Promise<boolean>[] = [];
+		const initialized = created.then(async () => {
+			const effectiveConfig = await new Promise<string>((resolve, reject) => {
+				if (this.aggregator == null) {
+					reject("Aggregator is null!");
+					return;
+				}
 
-			// initialize aggregator
-			promises.push(
-				new Promise<boolean>((resolve, reject) => {
-					if (this.aggregator == null) {
-						reject("Aggregator is null!");
-						return;
+				this.aggregator.onmessage = (ev) => {
+					switch (ev.data.type as Aggregator.Response) {
+						case Aggregator.Response.Initialized:
+							result = (ev.data as Aggregator.InitializeResponse).result;
+							maxIterations = result?.simulator_settings?.iterations ?? 1000;
+							resolve(result?.config_file ?? cfg);
+							return;
+						case Aggregator.Response.Failed:
+							reject((ev.data as Aggregator.FailedResponse).reason);
+							return;
 					}
-
-					this.aggregator.onmessage = (ev) => {
-						switch (ev.data.type as Aggregator.Response) {
-							case Aggregator.Response.Initialized:
-								result = (ev.data as Aggregator.InitializeResponse).result;
-								maxIterations = result?.simulator_settings?.iterations ?? 1000;
-								resolve(true);
-								return;
-							case Aggregator.Response.Failed:
-								reject((ev.data as Aggregator.FailedResponse).reason);
-								return;
-						}
-					};
-					this.aggregator.postMessage(Aggregator.InitializeRequest(cfg));
-				}),
-			);
+				};
+				this.aggregator.postMessage(
+					Aggregator.InitializeRequest(cfg, this.autoWait),
+				);
+			});
 
 			// initialize workers
+			const promises: Promise<boolean>[] = [];
 			this.workers.forEach((worker) => {
 				promises.push(
 					new Promise<boolean>((resolve, reject) => {
@@ -162,7 +161,7 @@ export class WasmExecutor implements Executor {
 									return;
 							}
 						};
-						worker.postMessage(SimWorker.InitializeRequest(cfg));
+						worker.postMessage(SimWorker.InitializeRequest(effectiveConfig));
 					}),
 				);
 			});

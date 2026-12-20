@@ -13,11 +13,13 @@ let exec: WasmExecutor | undefined;
 const WasmMode = ({ children }: { children: ReactNode }) => {
 	const { t } = useTranslation();
 	const [workers, setWorkers] = useLocalStorage<number>("wasm-num-workers", 3);
+	const [autoWait, setAutoWait] = useLocalStorage("sim-auto-wait", true);
 
 	const supplier = useRef<ExecutorSupplier<WasmExecutor>>(() => {
 		if (exec == null) {
 			exec = new WasmExecutor(import.meta.env.VITE_WASM_URL);
 			exec.setWorkerCount(workers);
+			exec.autoWait = autoWait;
 		}
 		return exec;
 	});
@@ -40,6 +42,17 @@ const WasmMode = ({ children }: { children: ReactNode }) => {
 					max={maxWorkers}
 				/>
 			</Field>
+			<label className="flex items-center gap-2">
+				<input
+					type="checkbox"
+					checked={autoWait}
+					onChange={(e) => {
+						supplier.current().autoWait = e.target.checked;
+						setAutoWait(e.target.checked);
+					}}
+				/>
+				Add a final wait if it improves team DPS
+			</label>
 		</UI>
 	);
 };

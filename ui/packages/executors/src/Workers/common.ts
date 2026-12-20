@@ -45,10 +45,14 @@ export namespace Aggregator {
 	export interface InitializeRequest {
 		type: Request.Initialize;
 		cfg: string;
+		autoWait: boolean;
 	}
 
-	export function InitializeRequest(cfg: string): InitializeRequest {
-		return { type: Request.Initialize, cfg: cfg };
+	export function InitializeRequest(
+		cfg: string,
+		autoWait = false,
+	): InitializeRequest {
+		return { type: Request.Initialize, cfg, autoWait };
 	}
 
 	export interface InitializeResponse {

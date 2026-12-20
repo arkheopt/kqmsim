@@ -16,7 +16,10 @@ declare global {
 	declare function validateConfig(cfg: string): string;
 
 	// Aggregator functions
-	declare function initializeAggregator(cfg: string): string;
+	declare function initializeAggregator(
+		cfg: string,
+		autoWait?: boolean,
+	): string;
 	declare function aggregate(result: Uint8Array): string | null;
 	declare function flush(): string;
 

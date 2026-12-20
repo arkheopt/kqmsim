@@ -34,6 +34,7 @@ type Request = {
 	options: string;
 	character?: string;
 	skipOptimization?: boolean;
+	autoWait?: boolean;
 	finalIterations?: number;
 };
 type Task = {
@@ -168,8 +169,9 @@ function withIterations(config: string, count: number) {
 	return found ? updated : "options iteration=" + count + ";\n" + config;
 }
 
-function score(config: string, name: string) {
-	const setup = JSON.parse(initializeAggregator(config));
+function score(config: string, name: string, autoWait: boolean) {
+	if (autoWait) send({ type: "progress", message: "Checking final hits…" });
+	const setup = JSON.parse(initializeAggregator(config, autoWait));
 	if (setup.error) throw new Error(setup.error);
 	const index = setup.character_details.findIndex(
 		(c: { name: string }) => c.name === name,
@@ -195,7 +197,7 @@ function score(config: string, name: string) {
 		throw new Error(
 			"Missing team or character DPS. Check the statistics settings.",
 		);
-	return { team, personal };
+	return { config: setup.config_file, dps: { team, personal } };
 }
 
 self.onmessage = async ({ data }: MessageEvent<Request | Task>) => {
@@ -225,8 +227,9 @@ self.onmessage = async ({ data }: MessageEvent<Request | Task>) => {
 		if (validation.error) throw new Error(validation.error);
 		send({
 			type: "result",
-			config: result.config,
-			dps: data.character ? score(result.config, data.character) : undefined,
+			...(data.character
+				? score(result.config, data.character, !!data.autoWait)
+				: { config: result.config }),
 		});
 	} catch (error) {
 		fail(error);

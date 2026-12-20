@@ -29,8 +29,8 @@ function ready(req: { wasm: string }) {
 }
 
 // @ts-ignore
-function initialize(req: { cfg: string }) {
-	const resp = JSON.parse(initializeAggregator(req.cfg));
+function initialize(req: { cfg: string; autoWait: boolean }) {
+	const resp = JSON.parse(initializeAggregator(req.cfg, req.autoWait));
 	if (resp.error) {
 		return { type: AggResponse.Failed, reason: resp.error };
 	}

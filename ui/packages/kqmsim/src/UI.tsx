@@ -29,7 +29,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { teamCharacters } from "./characters";
 import { downloadSample } from "./downloadSample";
-import { ComparisonDialog } from "./EquipmentCompare";
+import { ComparisonDialog, FinalWait } from "./EquipmentCompare";
 import { SubstatOptimizer } from "./SubstatOptimizer";
 
 export function UI({
@@ -263,6 +263,7 @@ function Workspace({ settings }: { settings: ReactNode }) {
 								>
 									Edit config
 								</Button>
+								<FinalWait config={data.config_file} />
 							</div>
 							{share && (
 								<div className="sim-actions">

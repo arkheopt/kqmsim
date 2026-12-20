@@ -203,7 +203,7 @@ func simulate(this js.Value, args []js.Value) (out interface{}) {
 
 // aggregator functions
 
-// initializeAggregator(cfg: string) -> string
+// initializeAggregator(cfg: string, autoWait?: boolean) -> string
 func initializeAggregator(this js.Value, args []js.Value) (out interface{}) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -214,6 +214,18 @@ func initializeAggregator(this js.Value, args []js.Value) (out interface{}) {
 	in := args[0].String()
 	if err := initialize(in); err != nil {
 		return marshal(err)
+	}
+
+	if len(args) > 1 && args[1].Truthy() {
+		adjusted, err := optimization.OptimizeFinalWait(in, simcfg, gcsl)
+		if err != nil {
+			return marshal(err)
+		}
+		if adjusted != in {
+			if err := initialize(adjusted); err != nil {
+				return marshal(err)
+			}
+		}
 	}
 
 	aggregators = aggregators[:0]
