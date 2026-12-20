@@ -25,11 +25,11 @@ import {
 } from "@gcsim/primitives";
 import type { Executor, ExecutorSupplier, Sample } from "@gcsim/types";
 import { useLocalStorage } from "@gcsim/utils";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { teamCharacters } from "./characters";
 import { downloadSample } from "./downloadSample";
-import { EquipmentCompare } from "./EquipmentCompare";
+import { ComparisonDialog } from "./EquipmentCompare";
 import { SubstatOptimizer } from "./SubstatOptimizer";
 
 export function UI({
@@ -62,7 +62,10 @@ function Workspace({ settings }: { settings: ReactNode }) {
 		defaultEditorPrefs,
 	);
 	const [tab, setTab] = useState("simulator");
-	const [compareOpen, setCompareOpen] = useState(false);
+	const selectionRef = useRef<(() => [number, number]) | null>(null);
+	const [comparison, setComparison] = useState<
+		"equipment" | [number, number]
+	>();
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const { isValid, error: configError, parsedTeam } = useValidation(config);
 	const [share, setShare] = useState("");
@@ -159,13 +162,24 @@ function Workspace({ settings }: { settings: ReactNode }) {
 					canRun={isReady && isValid && !busy}
 					busy={!isReady || busy}
 					onRun={() => start(config)}
+					selectionRef={selectionRef}
 					toolItems={
-						<DropdownMenuItem
-							disabled={busy || !isReady || !isValid || !parsedTeam.length}
-							onSelect={() => setCompareOpen(true)}
-						>
-							Compare equipment
-						</DropdownMenuItem>
+						<>
+							<DropdownMenuItem
+								disabled={busy || !isReady || !isValid || !parsedTeam.length}
+								onSelect={() => setComparison("equipment")}
+							>
+								Compare equipment
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								disabled={busy || !isReady || !isValid || !parsedTeam.length}
+								onSelect={() =>
+									setComparison(selectionRef.current?.() ?? [0, 0])
+								}
+							>
+								Compare combos
+							</DropdownMenuItem>
+						</>
 					}
 					settings={
 						<div className="flex flex-wrap gap-2">
@@ -184,13 +198,23 @@ function Workspace({ settings }: { settings: ReactNode }) {
 					}
 				/>
 			)}
-			{compareOpen && (
-				<Dialog open onOpenChange={setCompareOpen}>
-					<EquipmentCompare
-						config={config}
+			{comparison && (
+				<Dialog
+					open
+					onOpenChange={(open) => {
+						if (!open) setComparison(undefined);
+					}}
+				>
+					<ComparisonDialog
+						selection={comparison === "equipment" ? undefined : comparison}
+						config={
+							comparison === "equipment"
+								? config
+								: config.replace(/\r\n?/g, "\n")
+						}
 						team={parsedTeam}
 						onApply={(cfg) => {
-							setCompareOpen(false);
+							setComparison(undefined);
 							setConfig(cfg);
 						}}
 					/>

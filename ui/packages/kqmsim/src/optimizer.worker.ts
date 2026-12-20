@@ -33,6 +33,7 @@ type Request = {
 	config: string;
 	options: string;
 	character?: string;
+	skipOptimization?: boolean;
 	finalIterations?: number;
 };
 type Task = {
@@ -212,7 +213,10 @@ self.onmessage = async ({ data }: MessageEvent<Request | Task>) => {
 			self.postMessage(reply);
 			return;
 		}
-		const result = JSON.parse(await optimize(data));
+		if (data.skipOptimization) await load(data.wasm);
+		const result = data.skipOptimization
+			? { config: data.config }
+			: JSON.parse(await optimize(data));
 		if (result.error) throw new Error(result.error);
 		if (!result.config) throw new Error("No optimized config was returned.");
 		if (data.character && data.finalIterations !== undefined)

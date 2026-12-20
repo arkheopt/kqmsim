@@ -24,6 +24,7 @@ export const Editor = ({
 	parsedTeam,
 	settings,
 	toolItems,
+	selectionRef,
 	teamCharacters,
 	showThemeSelector = false,
 	showHelpers = true,
@@ -119,6 +120,7 @@ export const Editor = ({
 
 			<AceEditorWrapper
 				cfg={config}
+				selectionRef={selectionRef}
 				onChange={setConfig}
 				onRun={runFromHotkey}
 				theme={theme}

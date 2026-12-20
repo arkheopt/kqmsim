@@ -20,6 +20,7 @@ export interface EditorProps {
 	parsedTeam: model.Character[];
 	settings?: React.ReactNode;
 	toolItems?: React.ReactNode;
+	selectionRef?: React.RefObject<(() => [number, number]) | null>;
 	teamCharacters?: TeamComposerCharacterSource;
 	showThemeSelector?: boolean;
 	showHelpers?: boolean;
@@ -50,6 +51,7 @@ export const defaultEditorPrefs: EditorPrefs = {
 
 export interface AceEditorWrapperProps {
 	cfg: string;
+	selectionRef?: EditorProps["selectionRef"];
 	onChange: (v: string) => void;
 	onRun?: () => void;
 	maxLines?: number;

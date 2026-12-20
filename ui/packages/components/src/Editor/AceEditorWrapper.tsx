@@ -20,6 +20,7 @@ import type { AceEditorWrapperProps } from "./types.js";
 
 export function AceEditorWrapper({
 	cfg,
+	selectionRef,
 	onChange,
 	onRun,
 	maxLines = 35,
@@ -29,6 +30,18 @@ export function AceEditorWrapper({
 	return (
 		<AceEditor
 			mode="gcsim"
+			onLoad={(editor) => {
+				if (!selectionRef) return;
+				selectionRef.current = () => {
+					const range = editor.getSelectionRange();
+					const document = editor.session.getDocument();
+					const extra = document.getNewLineCharacter().length - 1;
+					return [
+						document.positionToIndex(range.start, 0) - range.start.row * extra,
+						document.positionToIndex(range.end, 0) - range.end.row * extra,
+					];
+				};
+			}}
 			theme={theme}
 			width="100%"
 			onChange={onChange}
