@@ -33,7 +33,10 @@ type Row = {
 	personal: number;
 };
 
-const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat("es-ES", {
+	maximumFractionDigits: 1,
+	useGrouping: false,
+});
 const input =
 	"rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink min-w-0";
 
@@ -62,8 +65,8 @@ function CopyResults({
 			...rows.map(({ label, detail, team, personal, config }) => [
 				label,
 				detail,
-				String(team),
-				String(personal),
+				String(team).replace(".", ","),
+				String(personal).replace(".", ","),
 				config,
 			]),
 		];
@@ -145,7 +148,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 	const labels = variants.map((v) => v.label);
 	const duplicate =
 		labels.includes("") || new Set(labels).size !== labels.length;
-	const optimizeAny = !comboMode || variants.some((v) => v.optimize);
+	const optimize = !comboMode || combos.optimize;
 
 	const { t } = useTranslation();
 	const [index, setIndex] = useState(0);
@@ -220,7 +223,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 		const finalIterations = form.get("finalIterations")
 			? Number(form.get("finalIterations"))
 			: undefined;
-		const options = !optimizeAny
+		const options = !optimize
 			? ""
 			: optimizerOptions(form) +
 				(form.has("autoCirclet") ? ";auto_circlet=" + (index + 1) : "");
@@ -240,7 +243,6 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 			? variants
 			: equipment.map(({ label, item }) => ({
 					label,
-					optimize: true,
 					build: () => (item ? equip(config, char, item) : config),
 				}));
 		setRows([]);
@@ -248,7 +250,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 		setErrors([]);
 		function run(i: number) {
 			if (i >= queue.length) return stop();
-			const { label, build, optimize } = queue[i];
+			const { label, build } = queue[i];
 			const prefix = `${i + 1} / ${queue.length} · ${label} · `;
 			setProgress(`${prefix}Loading simulator…`);
 			function failed(message: string) {
@@ -314,7 +316,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 				</DialogTitle>
 				<DialogDescription>
 					{comboMode ? (
-						"Each combo replaces only the selected block. Keep the original stats or optimize the team’s substats per combo. Select a character to track personal DPS."
+						"Each combo replaces only the selected block. The same substat setting applies to every combo, including the original. Select a character to track personal DPS."
 					) : (
 						<>
 							Each build starts from the editor, optimizes the team’s substats
@@ -477,7 +479,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 								? "Final iterations per combo"
 								: "Final iterations per build"}
 							<span className="block text-g-sm text-g-ink-dim">
-								Leave blank to use the GCSL setting (default 1,000). Optimizer
+								Leave blank to use the GCSL setting (default 1000). Optimizer
 								samples stay the same.
 							</span>
 						</span>
@@ -509,7 +511,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 							</span>
 						</label>
 					)}
-					{optimizeAny && (
+					{optimize && (
 						<details>
 							<summary className="cursor-pointer text-g-accent">
 								Optimizer settings

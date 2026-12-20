@@ -1,12 +1,12 @@
 import { Button } from "@gcsim/primitives";
-import { useRef, useState } from "react";
+import { type ClipboardEvent, useRef, useState } from "react";
 
-type Variant = { id: number; label: string; code: string; optimize: boolean };
+type Variant = { id: number; label: string; code: string };
 type Selection = [number, number];
 export type Combos = {
 	range: Selection;
 	original: boolean;
-	optimizeOriginal: boolean;
+	optimize: boolean;
 	variants: Variant[];
 };
 
@@ -14,25 +14,41 @@ export function initialCombos(range: Selection): Combos {
 	return {
 		range,
 		original: true,
-		optimizeOriginal: false,
-		variants: [{ id: 1, label: "Combo 1", code: "", optimize: false }],
+		optimize: false,
+		variants: [{ id: 1, label: "Combo 1", code: "" }],
 	};
 }
 
 export function comboEntries(config: string, combos: Combos) {
 	const [start, end] = combos.range;
-	const entries = combos.variants.map(({ label, code, optimize }) => ({
+	const entries = combos.variants.map(({ label, code }) => ({
 		label: label.trim(),
-		optimize,
 		build: () => config.slice(0, start) + code + config.slice(end),
 	}));
 	if (combos.original)
 		entries.unshift({
 			label: "Original",
-			optimize: combos.optimizeOriginal,
 			build: () => config,
 		});
 	return entries;
+}
+
+function parseCombos(text: string) {
+	const source = text
+		.replace(/\r\n?/g, "\n")
+		.replace(/^(?:[ \t\u00a0]|&#x20;|&#32;|&nbsp;)+/gim, (indent) =>
+			indent.replace(/&#x20;|&#32;|&nbsp;|\u00a0/gi, " "),
+		)
+		.replace(/\\[ \t]*$/gm, "")
+		.trim();
+	const headers = [...source.matchAll(/^[ \t]*\\?#[ \t]*([^\n]+)$/gm)];
+	if (headers.length < 2 || headers[0].index !== 0) return [];
+	return headers.map((header, i) => ({
+		label: header[1].trim(),
+		code: source
+			.slice(header.index! + header[0].length, headers[i + 1]?.index)
+			.trim(),
+	}));
 }
 
 const field =
@@ -63,13 +79,33 @@ export function ComboEditor({
 		update({ range });
 		setWarning(false);
 	}
+	function paste(event: ClipboardEvent<HTMLTextAreaElement>, i: number) {
+		const parsed = parseCombos(event.clipboardData.getData("text/plain"));
+		if (!parsed.length) return;
+		event.preventDefault();
+		const area = event.currentTarget;
+		const replace =
+			!area.value.trim() ||
+			(area.selectionStart === 0 && area.selectionEnd === area.value.length);
+		const variants = [...value.variants];
+		if (replace) variants.splice(i, 1);
+		const names = new Set(variants.map((v) => v.label.trim()));
+		if (value.original) names.add("Original");
+		const imported = parsed.map(({ label, code }) => {
+			const id = nextId.current++;
+			const base = label || "Combo " + id;
+			let unique = base;
+			for (let n = 2; names.has(unique); n++) unique = base + " (" + n + ")";
+			names.add(unique);
+			return { id, label: unique, code };
+		});
+		variants.splice(replace ? i : i + 1, 0, ...imported);
+		update({ variants });
+	}
 	function add() {
 		const id = nextId.current++;
 		update({
-			variants: [
-				...value.variants,
-				{ id, label: `Combo ${id}`, code: block, optimize: false },
-			],
+			variants: [...value.variants, { id, label: `Combo ${id}`, code: block }],
 		});
 	}
 	return (
@@ -127,17 +163,19 @@ export function ComboEditor({
 					/>{" "}
 					Include original
 				</label>
-				{value.original && (
-					<label>
-						<input
-							type="checkbox"
-							checked={value.optimizeOriginal}
-							onChange={(e) => update({ optimizeOriginal: e.target.checked })}
-						/>{" "}
-						Optimize original substats
-					</label>
-				)}
+				<label>
+					<input
+						type="checkbox"
+						checked={value.optimize}
+						onChange={(e) => update({ optimize: e.target.checked })}
+					/>{" "}
+					Optimize substats for all combos
+				</label>
 			</div>
+			<p className="text-g-sm text-g-ink-dim">
+				Paste multiple combos into a replacement field to import them. Start
+				each block with <code># Combo name</code> on its own line.
+			</p>
 			{value.variants.map((v, i) => {
 				const edit = (patch: Partial<Variant>) =>
 					update({
@@ -158,14 +196,6 @@ export function ComboEditor({
 								value={v.label}
 								onChange={(e) => edit({ label: e.target.value })}
 							/>
-							<label>
-								<input
-									type="checkbox"
-									checked={v.optimize}
-									onChange={(e) => edit({ optimize: e.target.checked })}
-								/>{" "}
-								Optimize substats
-							</label>
 							{value.variants.length > 1 && (
 								<Button
 									type="button"
@@ -187,6 +217,7 @@ export function ComboEditor({
 							placeholder="Enter replacement GCSL"
 							required
 							value={v.code}
+							onPaste={(event) => paste(event, i)}
 							onChange={(e) => edit({ code: e.target.value })}
 						/>
 					</div>
