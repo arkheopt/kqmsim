@@ -238,6 +238,45 @@ func TestMityaSupport(t *testing.T) {
 	}
 }
 
+func TestOdetteC2(t *testing.T) {
+	c := team(t, 1, 1)
+	o := c.Player.ByIndex(odette)
+	driver := c.Player.ByIndex(ana)
+	self, other := o.Stat(attributes.ATKP), driver.Stat(attributes.ATKP)
+	e := c.Combat.PrimaryTarget().(info.Enemy)
+	check := func(cryo, electro, anemo bool) {
+		t.Helper()
+		for k, want := range map[string]bool{"cryo": cryo, "electro": electro, "anemo": anemo} {
+			if e.ResistModIsActive("odette-c2-"+k) != want {
+				t.Fatalf("%s at %d, want %t", k, c.F, want)
+			}
+		}
+	}
+	swap(c, odette)
+	if _, err := o.Skill(nil); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 25)
+	near(t, o.Stat(attributes.ATKP)-self, 0.42)
+	near(t, driver.Stat(attributes.ATKP)-other, 0)
+	check(false, false, false)
+	o.AddStatus(reactable.SswKey, 480, false)
+	check(true, false, true)
+	o.AddStatus(reactable.PolestarFieldKey, 90, false)
+	check(true, true, false)
+	swap(c, ana)
+	tick(t, c, 60)
+	near(t, driver.Stat(attributes.ATKP)-other, 0.14)
+	near(t, o.Stat(attributes.ATKP)-self, 0.28)
+	tick(t, c, 120)
+	check(true, false, true)
+	near(t, driver.Stat(attributes.ATKP)-other, 0.42)
+	near(t, o.Stat(attributes.ATKP)-self, 0)
+	tick(t, c, 1100)
+	check(false, false, false)
+	near(t, driver.Stat(attributes.ATKP)-other, 0)
+}
+
 func elevation(c *core.Core, actor int, tag attacks.AttackTag) float64 {
 	a := &info.AttackEvent{Info: info.AttackInfo{ActorIndex: actor, AttackTag: tag}}
 	if tag.IsStellarReact() {
