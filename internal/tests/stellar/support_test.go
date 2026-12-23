@@ -87,6 +87,52 @@ func apply(t *testing.T, c *core.Core, actor int, ele attributes.Element) {
 	tick(t, c, 1)
 }
 
+func TestDanicaSupport(t *testing.T) {
+	for _, cons := range []int{1, 2} {
+		c := team(t, cons, 1)
+		d := c.Player.ByIndex(danica)
+		swap(c, danica)
+		if d.StatusIsActive("danica-maid-defend") != (cons == 2) {
+			t.Fatalf("C%d entry", cons)
+		}
+		if cons == 1 {
+			continue
+		}
+		tick(t, c, 61)
+		if !c.Combat.PrimaryTarget().(info.Enemy).ResistModIsActive("danica-a1-electro") {
+			t.Fatal("missing anchor")
+		}
+		hit := func(i int, tag attacks.AttackTag) float64 {
+			a := &info.AttackEvent{Info: info.AttackInfo{ActorIndex: i, AttackTag: tag}}
+			c.Events.Emit(event.OnEnemyHit, c.Combat.PrimaryTarget(), a)
+			return a.Info.FlatDmg
+		}
+		bonus := 0.8 * d.TotalAtk()
+		near(t, hit(ana, attacks.AttackTagDirectStellarSwirl), 0)
+		for range 10 {
+			near(t, hit(ana, attacks.AttackTagDirectStellarConduct), bonus)
+		}
+		near(t, hit(ana, attacks.AttackTagDirectStellarConduct), 0)
+		near(t, hit(mitya, attacks.AttackTagDirectStellarConduct), bonus)
+		if _, err := d.Skill(nil); err != nil {
+			t.Fatal(err)
+		}
+		tick(t, c, 45)
+		near(t, hit(ana, attacks.AttackTagDirectStellarConduct), 0)
+		for range 9 {
+			near(t, hit(danica, attacks.AttackTagDirectStellarConduct), bonus)
+		}
+		near(t, hit(danica, attacks.AttackTagDirectStellarConduct), 0)
+		swap(c, ana)
+		tick(t, c, 16*60)
+		apply(t, c, ana, attributes.Cryo)
+		tick(t, c, 10)
+		apply(t, c, ana, attributes.Cryo)
+		swap(c, danica)
+		near(t, hit(ana, attacks.AttackTagDirectStellarConduct), 0.8*d.TotalAtk())
+	}
+}
+
 func TestTorrentsOfSpring(t *testing.T) {
 	for _, r := range []int{1, 5} {
 		c := team(t, 1, r)
@@ -244,5 +290,32 @@ func TestAnastasyaC6SealWindow(t *testing.T) {
 	}
 	if ready, _ := a.ActionReady(action.ActionSkill, map[string]int{"unseal": 1}); !ready {
 		t.Fatal("normal unseal unavailable")
+	}
+}
+
+func TestDanicaChorusDamage(t *testing.T) {
+	c := team(t, 2, 1)
+	swap(c, danica)
+	tick(t, c, 65)
+	swap(c, ana)
+	d := c.Player.ByIndex(danica)
+	driver := c.Player.ByIndex(ana)
+	driver.BaseStats[attributes.CR] = -1
+	driver.BaseStats[attributes.EM] = 500
+	var damage []float64
+	c.Events.Subscribe(event.OnEnemyDamage, func(args ...any) {
+		if args[1].(*info.AttackEvent).Info.Abil == "probe" {
+			damage = append(damage, args[2].(float64))
+		}
+	}, "test")
+	for range 11 {
+		c.QueueAttack(info.AttackInfo{ActorIndex: ana, Abil: "probe", Element: attributes.Cryo, AttackTag: attacks.AttackTagDirectStellarConduct, IgnoreDefPercent: 1, Mult: 1}, combat.NewSingleTargetHit(c.Combat.PrimaryTarget().Key()), 0, 0)
+		tick(t, c, 1)
+	}
+	if len(damage) != 11 {
+		t.Fatalf("probe count %d", len(damage))
+	}
+	for _, hit := range damage[:10] {
+		near(t, hit-damage[10], 0.8*d.TotalAtk()*0.9*1.05)
 	}
 }

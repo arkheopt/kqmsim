@@ -12,6 +12,8 @@ type char struct {
 	will         float64
 	skillSrc     int
 	doEntrySkill bool
+	c2EntryReady bool
+	chorus       [info.MaxChars]int
 	a4Buff       []float64
 }
 
@@ -34,6 +36,7 @@ func (c *char) Init() error {
 	c.skillInit()
 	c.burstInit()
 	c.a4Init()
+	c.c2Init()
 	return nil
 }
 

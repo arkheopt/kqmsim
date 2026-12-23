@@ -42,12 +42,11 @@ func init() {
 }
 
 func (c *char) Skill(p map[string]int) (action.Info, error) {
-	if c.doEntrySkill {
-		return c.entrySKill()
+	if c.doEntrySkill || c.c2EntryReady {
+		return c.entrySkill()
 	}
 
 	c.QueueCharTask(func() {
-		c.skillSrc = c.Core.F
 		ai := info.AttackInfo{
 			ActorIndex:         c.Index(),
 			Abil:               "Skill",
@@ -66,9 +65,9 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 
 		ap := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 2)
 		c.Core.QueueAttack(ai, ap, 0, 0, c.particleCB)
-		c.AddStatus(skillKey, 25*60, true)
-
-		c.a1OnSkill()
+		if !c.StatusIsActive(skillKey) {
+			c.summonAnchor()
+		}
 	}, skillHitmark)
 
 	c.SetCDWithDelay(action.ActionSkill, 18*60, 20)
@@ -81,10 +80,11 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 	}, nil
 }
 
-func (c *char) entrySKill() (action.Info, error) {
+func (c *char) entrySkill() (action.Info, error) {
 	c.will = 0
 	c.AddStatus(maidDefendKey, 25*60, true)
-	c.AddStatus(skillKey, 25*60, true)
+	c.c2EntryReady = false
+	c.summonAnchor()
 	c.newShield()
 	c.doEntrySkill = false
 	c.AddStatus(entrySkillCDKey, 16*60, false)
@@ -176,11 +176,7 @@ func (c *char) skillInit() {
 			return
 		}
 
-		if c.will < willMax {
-			return
-		}
-
-		if !c.StatusIsActive(skillKey) {
+		if !c.c2EntryReady && (c.will < willMax || !c.StatusIsActive(skillKey)) {
 			return
 		}
 
