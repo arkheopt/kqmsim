@@ -70,7 +70,11 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 
 			switch i {
 			case 0, 4:
-				c.toStellar(&ai, burst1SSC[c.TalentLvlBurst()])
+				mult := burst1SSC[c.TalentLvlBurst()]
+				if i == 4 {
+					mult = burst5SSC[c.TalentLvlBurst()]
+				}
+				c.toStellar(&ai, mult)
 				c.Core.QueueAttack(ai, combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 2), 1, 1)
 			}
 		}, delay)
@@ -103,7 +107,7 @@ func (c *char) burstInit() {
 			Extra:        true,
 			AffectedStat: attributes.ATK,
 			Amount: func() []float64 {
-				if !c.StatusIsActive(burstKey) {
+				if !c.StatusIsActive(burstKey) || c.getMaid() != maidDefend {
 					return nil
 				}
 				totalNonExtraAtk := c.SelectStat(true, attributes.BaseATK, attributes.ATKP, attributes.ATK).TotalATK()

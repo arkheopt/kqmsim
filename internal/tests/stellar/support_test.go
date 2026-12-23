@@ -133,6 +133,34 @@ func TestDanicaSupport(t *testing.T) {
 	}
 }
 
+func TestDanicaBurst(t *testing.T) {
+	c := team(t, 2, 1)
+	d := c.Player.ByIndex(danica)
+	d.AddStatus(reactable.PolestarFieldKey, 600, false)
+	swap(c, danica)
+	tick(t, c, 62)
+	var hits []float64
+	c.Events.Subscribe(event.OnEnemyHit, func(a ...any) {
+		ai := a[1].(*info.AttackEvent).Info
+		if ai.ActorIndex == danica && ai.AttackTag == attacks.AttackTagDirectStellarConduct {
+			hits = append(hits, ai.Mult)
+		}
+	}, "test")
+	if _, err := d.Burst(nil); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 180)
+	if len(hits) != 2 {
+		t.Fatalf("burst hits %v", hits)
+	}
+	near(t, hits[0], 0.79589)
+	near(t, hits[1], 1.19333)
+	base := d.SelectStat(true, attributes.BaseATK, attributes.ATKP, attributes.ATK).TotalATK()
+	near(t, c.Player.ByIndex(ana).Stat(attributes.ATK), 2*min(base*0.1, 400))
+	d.DeleteStatus("danica-maid-defend")
+	near(t, c.Player.ByIndex(ana).Stat(attributes.ATK), 0)
+}
+
 func TestTorrentsOfSpring(t *testing.T) {
 	for _, r := range []int{1, 5} {
 		c := team(t, 1, r)
