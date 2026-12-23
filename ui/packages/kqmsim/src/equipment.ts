@@ -1,5 +1,5 @@
-import aliases from "../../data/src/character-aliases.dm.json";
 import type { model } from "@gcsim/types";
+import aliases from "../../data/src/character-aliases.dm.json";
 
 export type Choice =
 	| { kind: "weapon"; key: string; refine: number }

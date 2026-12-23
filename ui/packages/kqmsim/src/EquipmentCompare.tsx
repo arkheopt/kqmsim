@@ -2,9 +2,9 @@ import { dynamicKey } from "@gcsim/localization";
 import {
 	Button,
 	DialogContent,
+	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogDescription,
 	Spinner,
 } from "@gcsim/primitives";
 import type { model } from "@gcsim/types";
@@ -13,8 +13,8 @@ import { useTranslation } from "react-i18next";
 import artifacts from "../../ui/src/data/artifact.dm.json";
 import characters from "../../ui/src/data/character.dm.json";
 import weapons from "../../ui/src/data/weapon.dm.json";
-import { ComboEditor, initialCombos, comboEntries } from "./ComboEditor";
-import { critCirclet, equip, type Choice } from "./equipment";
+import { ComboEditor, comboEntries, initialCombos } from "./ComboEditor";
+import { type Choice, critCirclet, equip } from "./equipment";
 import type { OptimizerMessage } from "./optimizer.worker";
 import { OptimizerFields, optimizerOptions } from "./SubstatOptimizer";
 

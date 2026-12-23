@@ -57,7 +57,7 @@ export function HelperTools({
 					<HelpCircle />
 					{t("simple.tips")}
 				</DropdownMenuCheckboxItem>
-			{children}
+				{children}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

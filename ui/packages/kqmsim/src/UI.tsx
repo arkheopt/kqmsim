@@ -16,12 +16,12 @@ import { dynamicKey } from "@gcsim/localization";
 import {
 	Button,
 	Dialog,
-	DropdownMenuItem,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	DropdownMenuItem,
 } from "@gcsim/primitives";
 import type { Executor, ExecutorSupplier, Sample } from "@gcsim/types";
 import { useLocalStorage } from "@gcsim/utils";
