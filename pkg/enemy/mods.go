@@ -67,8 +67,14 @@ func (e *Enemy) DeleteDefMod(key string)    { e.deleteMod(key) }
 
 // Active.
 func (e *Enemy) modIsActive(key string) bool {
-	_, ok := modifier.FindCheckExpiry(&e.mods, key, e.Core.F)
-	return ok
+	i, ok := modifier.FindCheckExpiry(&e.mods, key, e.Core.F)
+	if !ok {
+		return false
+	}
+	if r, ok := e.mods[i].(*info.ResistMod); ok && r.Condition != nil {
+		return r.Expiry() > e.Core.F && r.Condition()
+	}
+	return true
 }
 func (e *Enemy) StatusIsActive(key string) bool    { return e.modIsActive(key) }
 func (e *Enemy) ResistModIsActive(key string) bool { return e.modIsActive(key) }
@@ -103,7 +109,7 @@ func (e *Enemy) resist(ai *info.AttackInfo, evt glog.Event) float64 {
 		if !ok {
 			continue
 		}
-		if m.Expiry() > e.Core.F && m.Ele == ai.Element {
+		if m.Expiry() > e.Core.F && m.Ele == ai.Element && (m.Condition == nil || m.Condition()) {
 			if e.Core.Flags.LogDebug {
 				sb.WriteString(m.Key())
 				logDetails = append(logDetails, sb.String(), []string{

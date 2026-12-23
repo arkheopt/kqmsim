@@ -200,6 +200,44 @@ func TestTorrentsOfSpring(t *testing.T) {
 	}
 }
 
+func TestMityaSupport(t *testing.T) {
+	c := team(t, 1, 1)
+	e := c.Combat.PrimaryTarget().(info.Enemy)
+	check := func(want bool) {
+		t.Helper()
+		for _, key := range []string{"mitya-c2-cryo", "mitya-c2-electro"} {
+			if e.ResistModIsActive(key) != want {
+				t.Fatalf("%s at frame %d, want %t", key, c.F, want)
+			}
+		}
+	}
+	const firstBeaconEM = 30
+	var em []float64
+	for _, ch := range c.Player.Chars() {
+		em = append(em, ch.Stat(attributes.EM))
+	}
+	if _, err := c.Player.ByIndex(mitya).Skill(nil); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 24)
+	for i, ch := range c.Player.Chars() {
+		near(t, ch.Stat(attributes.EM), em[i]+123+firstBeaconEM)
+	}
+	check(false)
+	apply(t, c, ana, attributes.Cryo)
+	check(true)
+	c.Combat.SetEnemyPos(0, info.Point{X: 20})
+	check(false)
+	c.Combat.SetEnemyPos(0, info.Point{Y: 2.4})
+	check(true)
+	tick(t, c, 361)
+	check(false)
+	tick(t, c, 1200)
+	for i, ch := range c.Player.Chars() {
+		near(t, ch.Stat(attributes.EM), em[i])
+	}
+}
+
 func elevation(c *core.Core, actor int, tag attacks.AttackTag) float64 {
 	a := &info.AttackEvent{Info: info.AttackInfo{ActorIndex: actor, AttackTag: tag}}
 	if tag.IsStellarReact() {

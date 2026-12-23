@@ -7,8 +7,8 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/event"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
-	"github.com/genshinsim/gcsim/pkg/enemy"
 	"github.com/genshinsim/gcsim/pkg/modifier"
+	"github.com/genshinsim/gcsim/pkg/reactable"
 )
 
 const (
@@ -103,38 +103,24 @@ func (c *char) c2OnSkill() {
 		return
 	}
 
-	c.c2Src = c.Core.F
-	c.c2Ticker(c.c2Src)
-}
-
-func (c *char) c2Ticker(src int) {
-	if !c.StatusIsActive(skillKey) {
-		return
-	}
-
-	if c.c2Src != src {
-		return
-	}
-
-	c.QueueCharTask(func() { c.c2Ticker(src) }, 1*60)
-
-	ap := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 10)
-	for _, e := range c.Core.Combat.EnemiesWithinArea(ap, nil) {
-		e, ok := e.(*enemy.Enemy)
-		if !ok {
-			continue
+	for _, target := range c.Core.Combat.Enemies() {
+		e := target.(info.Enemy)
+		inField := func() bool {
+			for _, g := range c.Core.Combat.Gadgets() {
+				if field, ok := g.(*reactable.PolestarField); ok && field.Contains(e) {
+					return true
+				}
+			}
+			return false
 		}
-		e.AddResistMod(info.ResistMod{
-			Base:  modifier.NewBaseWithHitlag(c2Key+"-"+attributes.Cryo.String(), 2*60),
-			Ele:   attributes.Cryo,
-			Value: -0.2,
-		})
-
-		e.AddResistMod(info.ResistMod{
-			Base:  modifier.NewBaseWithHitlag(c2Key+"-"+attributes.Electro.String(), 2*60),
-			Ele:   attributes.Electro,
-			Value: -0.2,
-		})
+		for _, ele := range []attributes.Element{attributes.Cryo, attributes.Electro} {
+			e.AddResistMod(info.ResistMod{
+				Base:      modifier.NewBase(c2Key+"-"+ele.String(), c.StatusDuration(skillKey)),
+				Ele:       ele,
+				Value:     -0.2,
+				Condition: inField,
+			})
+		}
 	}
 }
 

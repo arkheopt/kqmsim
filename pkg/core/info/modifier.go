@@ -11,8 +11,9 @@ type Status struct {
 	modifier.Base
 }
 type ResistMod struct {
-	Ele   attributes.Element
-	Value float64
+	Condition func() bool
+	Ele       attributes.Element
+	Value     float64
 	modifier.Base
 }
 

@@ -98,6 +98,10 @@ func (r *Reactable) newPolestarField() *PolestarField {
 
 func (p *PolestarField) HandleAttack(atk *info.AttackEvent) float64 { return 0 }
 
+func (p *PolestarField) Contains(target info.Target) bool {
+	return target.IsWithinArea(p.fieldArea)
+}
+
 func (p *PolestarField) resetDuration() {
 	p.Duration = sscFieldDur
 }

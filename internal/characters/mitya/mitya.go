@@ -19,7 +19,6 @@ type char struct {
 	prismRemoveSrc       int
 	a4Stacks             int
 	a4Buff               []float64
-	c2Src                int
 	c4Stacks             int
 }
 
