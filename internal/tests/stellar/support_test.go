@@ -42,6 +42,11 @@ active anastasya;
 options hitlag=false iteration=1;
 target lvl=100 resist=0.1 radius=2 pos=0,2.4 hp=999999999;
 anastasya attack;`, cons, refine)
+	return newTeam(t, raw)
+}
+
+func newTeam(t *testing.T, raw string) *core.Core {
+	t.Helper()
 	cfg, _, err := simulator.Parse(ast.NewFile(), raw)
 	if err != nil {
 		t.Fatal(err)
