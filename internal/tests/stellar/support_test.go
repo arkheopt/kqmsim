@@ -321,6 +321,35 @@ func TestAnastasyaC6SealWindow(t *testing.T) {
 	}
 }
 
+func TestDanicaRoyalGuardNormals(t *testing.T) {
+	c := team(t, 2, 1)
+	c.Player.SetActive(danica)
+	d := c.Player.ByIndex(danica)
+	if _, err := d.Skill(nil); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 61)
+	hits := 0
+	c.Events.Subscribe(event.OnEnemyHit, func(args ...any) {
+		ai := args[1].(*info.AttackEvent).Info
+		if ai.ActorIndex == danica && ai.AttackTag == attacks.AttackTagNormal {
+			if ai.Element != attributes.Electro || !ai.IgnoreInfusion {
+				t.Fatal("expected non-overridable Electro")
+			}
+			hits++
+		}
+	}, "test")
+	for _, frames := range []int{38, 46, 31, 106} {
+		if _, err := d.Attack(nil); err != nil {
+			t.Fatal(err)
+		}
+		tick(t, c, frames)
+	}
+	if hits != 5 {
+		t.Fatalf("anchor hits %d, want 5", hits)
+	}
+}
+
 func TestDanicaChorusDamage(t *testing.T) {
 	c := team(t, 2, 1)
 	swap(c, danica)

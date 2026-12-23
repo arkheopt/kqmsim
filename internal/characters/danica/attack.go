@@ -43,10 +43,6 @@ func init() {
 }
 
 func (c *char) Attack(p map[string]int) (action.Info, error) {
-	if c.StatusIsActive(skillKey) {
-		return action.Info{}, fmt.Errorf("danica attack during skill not implemented")
-	}
-
 	ai := info.AttackInfo{
 		ActorIndex:         c.Index(),
 		Abil:               fmt.Sprintf("Normal %v", c.NormalCounter),
@@ -63,7 +59,12 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 	}
 
 	counter := c.NormalCounter
-	// need char queue because of potential hitlag from C4
+	anchor := c.StatusIsActive(skillKey)
+	if anchor {
+		ai.Element = attributes.Electro
+		ai.IgnoreInfusion = true
+		ai.Mult = skillAttack[counter][c.TalentLvlSkill()]
+	}
 	c.QueueCharTask(func() {
 		ai.PoiseDMG = attackPoiseDMG[counter]
 
@@ -81,7 +82,21 @@ func (c *char) Attack(p map[string]int) (action.Info, error) {
 			)
 		}
 
-		c.Core.QueueAttack(ai, ap, 0, 0)
+		if !anchor {
+			c.Core.QueueAttack(ai, ap, 0, 0)
+			return
+		}
+		gained := false
+		onHit := func(cb info.AttackCB) {
+			if !gained && cb.Target.Type() == info.TargettableEnemy && c.getMaid() != maidDefend && c.StatusIsActive(skillKey) {
+				c.addExcite(25)
+				gained = true
+			}
+		}
+		c.Core.QueueAttack(ai, ap, 0, 0, onHit)
+		if counter == 2 {
+			c.Core.QueueAttack(ai, ap, 0, 0, onHit)
+		}
 	}, attackHitmarks[c.NormalCounter])
 
 	defer c.AdvanceNormalIndex()
