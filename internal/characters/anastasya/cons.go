@@ -1,8 +1,6 @@
 package anastasya
 
 import (
-	"fmt"
-
 	"github.com/genshinsim/gcsim/internal/frames"
 	"github.com/genshinsim/gcsim/pkg/core/action"
 	"github.com/genshinsim/gcsim/pkg/core/attacks"
@@ -20,6 +18,7 @@ const (
 	c2HonorKey = c2Key + "-honor"
 	c6Key      = "anastasya-c6"
 	c6ICDKey   = c6Key + "-icd"
+	c6ReadyKey = c6Key + "-ready"
 )
 
 // Must be called after a1Init. Replaces the buff from a1
@@ -36,12 +35,11 @@ func (c *char) c1Init() {
 		char.AddStatMod(character.StatMod{
 			Base: modifier.NewBase(a1Key+"-buff", -1),
 			Amount: func() []float64 {
-				if !c.StatusIsActive(a1Key) {
-					return nil
-				}
-
 				if c.c6a1Override && char.Index() == c.Index() {
 					return c.c6a1OverrideBuffs(m, m2)
+				}
+				if !c.StatusIsActive(a1Key) {
+					return nil
 				}
 
 				c.c1BaseBuff(char, m)
@@ -171,9 +169,10 @@ func (c *char) c6Init() {
 	}
 
 	c.Core.Events.Subscribe(event.OnCharacterSwap, func(args ...any) {
-		if !c.c6LoveReady {
+		if c.c6Mode != love || !c.StatusIsActive(c6ReadyKey) || args[1].(int) == c.Index() {
 			return
 		}
+		c.DeleteStatus(c6ReadyKey)
 		ai := info.AttackInfo{
 			ActorIndex:       c.Index(),
 			Abil:             "Triumph (C6)",
@@ -224,42 +223,33 @@ func (c *char) c6Init() {
 }
 
 func (c *char) c6Elevation() (float64, float64) {
-	if c.getBlessing() == honor {
+	if !c.StatusIsActive(c6Key) {
+		return 0, 0
+	}
+	if c.c6Mode == honor {
 		return 0.2, 0
 	}
 	return 0.1, 0.1
 }
 
-func (c *char) c6OnSkillLove() {
-	if c.Base.Cons < 6 {
-		return
-	}
-
-	if c.StatusIsActive(c6ICDKey) {
+func (c *char) c6OnSkill(mode blessingState) {
+	if c.Base.Cons < 6 || c.StatusIsActive(c6ICDKey) {
 		return
 	}
 	c.AddStatus(c6ICDKey, 15*60, true)
-	c.c6LoveReady = true
-	c.c6HonorReady = false
+	c.AddStatus(c6Key, 30*60, true)
+	c.AddStatus(c6ReadyKey, 30*60, true)
+	c.c6Mode = mode
 }
 
-func (c *char) c6OnSkillHonor() {
-	if c.Base.Cons < 6 {
-		return
-	}
-	if c.StatusIsActive(c6ICDKey) {
-		return
-	}
-	c.AddStatus(c6ICDKey, 15*60, true)
-	c.c6LoveReady = false
-	c.c6HonorReady = true
+func (c *char) c6HonorReady() bool {
+	return c.c6Mode == honor && c.StatusIsActive(c6ReadyKey)
 }
 
 func (c *char) c6OnUnseal() {
-	if c.Base.Cons < 6 {
-		return
+	if c.c6HonorReady() {
+		c.DeleteStatus(c6ReadyKey)
 	}
-	c.c6HonorReady = false
 }
 
 func (c *char) c6a1OverrideBuffs(m, m2 []float64) []float64 {
@@ -280,13 +270,13 @@ func (c *char) c6a1OverrideBuffs(m, m2 []float64) []float64 {
 func (c *char) c6Skill() (action.Info, error) {
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(),
-		Abil:       fmt.Sprintf("Doom %v (C6)", 3),
+		Abil:       "Doom 3 (C6)",
 		Element:    attributes.Cryo,
 	}
 	ap := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 7)
 
-	ssc := burstHonorSkillSSC[2][c.TalentLvlBurst()] * (1 + c.c2MultBonus()) * 2.5
-	ssw := burstHonorSkillSSw[2][c.TalentLvlBurst()] * (1 + c.c2MultBonus()) * 2.5
+	ssc := burstHonorSkillSSC[2][c.TalentLvlBurst()] * 2.5
+	ssw := burstHonorSkillSSw[2][c.TalentLvlBurst()] * 2.5
 	c.toStellarWithDefault(&ai, ssc, ssw)
 	c.QueueCharTask(func() {
 		c.c6a1Override = true
@@ -294,7 +284,7 @@ func (c *char) c6Skill() (action.Info, error) {
 		c.c6a1Override = false
 	}, skillDoomHitmarks[2][len(skillDoomHitmarks[2])-1])
 
-	c.c6HonorReady = false
+	c.DeleteStatus(c6ReadyKey)
 	return action.Info{
 		Frames:          frames.NewAbilFunc(skillDoomFrames[2]),
 		AnimationLength: skillDoomFrames[2][action.InvalidAction],

@@ -16,8 +16,7 @@ type char struct {
 	burstLoveToSeal bool
 	unsealPoints    float64
 	unsealReady     [4]bool
-	c6LoveReady     bool
-	c6HonorReady    bool
+	c6Mode          blessingState
 	c6a1Override    bool
 }
 
@@ -58,7 +57,7 @@ func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Fail
 			return true, action.NoFailure
 		}
 
-		if c.c6HonorReady {
+		if c.c6HonorReady() && p["hold"] == 0 {
 			return true, action.NoFailure
 		}
 	}

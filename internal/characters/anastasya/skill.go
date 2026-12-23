@@ -40,7 +40,7 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 		return c.skillDoom(unseal)
 	}
 
-	if c.c6HonorReady {
+	if c.c6HonorReady() && p["hold"] == 0 {
 		return c.c6Skill()
 	}
 
@@ -79,7 +79,7 @@ func (c *char) skillTap(_ map[string]int) (action.Info, error) {
 
 	c.a1OnSkill()
 	c.c2OnSkillLove()
-	c.c6OnSkillLove()
+	c.c6OnSkill(love)
 
 	return action.Info{
 		Frames:          frames.NewAbilFunc(skillFrames),
@@ -131,7 +131,7 @@ func (c *char) skillHold(_ map[string]int) (action.Info, error) {
 		c.AddStatus(skillHoldKey, 15*60, true)
 		c.SetCD(action.ActionSkill, 15*60)
 		c.c2OnSkillHonor()
-		c.c6OnSkillHonor()
+		c.c6OnSkill(honor)
 	}, 15)
 
 	c.QueueCharTask(func() {

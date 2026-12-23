@@ -3,10 +3,12 @@ package stellar_test
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/genshinsim/gcsim/pkg/catalog"
 	"github.com/genshinsim/gcsim/pkg/core"
+	"github.com/genshinsim/gcsim/pkg/core/action"
 	"github.com/genshinsim/gcsim/pkg/core/attacks"
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/combat"
@@ -14,6 +16,7 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
 	"github.com/genshinsim/gcsim/pkg/gcs/ast"
+	"github.com/genshinsim/gcsim/pkg/reactable"
 	"github.com/genshinsim/gcsim/pkg/simulation"
 	"github.com/genshinsim/gcsim/pkg/simulator"
 )
@@ -120,5 +123,126 @@ func TestTorrentsOfSpring(t *testing.T) {
 		apply(t, c, ana, attributes.Cryo)
 		apply(t, c, danica, attributes.Electro)
 		near(t, d.ReactBonus(ssc), 2*bonus)
+	}
+}
+
+func elevation(c *core.Core, actor int, tag attacks.AttackTag) float64 {
+	a := &info.AttackEvent{Info: info.AttackInfo{ActorIndex: actor, AttackTag: tag}}
+	if tag.IsStellarReact() {
+		c.Events.Emit(event.OnSpecialReactionAttack, c.Combat.PrimaryTarget(), a)
+	} else {
+		c.Events.Emit(event.OnApplyAttack, a)
+	}
+	return a.Info.Elevation
+}
+
+func TestAnastasyaLoveC6(t *testing.T) {
+	c := team(t, 1, 1)
+	a := c.Player.ByIndex(ana)
+	var hits int
+	c.Events.Subscribe(event.OnEnemyHit, func(args ...any) {
+		ai := args[1].(*info.AttackEvent).Info
+		if strings.HasPrefix(ai.Abil, "Triumph (C6)") {
+			hits++
+			near(t, ai.Mult, 4.73167*2)
+		}
+	}, "test")
+	near(t, elevation(c, ana, attacks.AttackTagDirectStellarConduct), 0.05)
+	if _, err := a.Skill(nil); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 40)
+	swap(c, odette)
+	tick(t, c, 30)
+	swap(c, mitya)
+	tick(t, c, 30)
+	swap(c, ana)
+	tick(t, c, 30)
+	if hits != 1 {
+		t.Fatalf("Triumph count %d", hits)
+	}
+	near(t, elevation(c, ana, attacks.AttackTagDirectStellarConduct), 0.15)
+	near(t, elevation(c, mitya, attacks.AttackTagReactionStellarSwirl), 0.15)
+	near(t, elevation(c, mitya, attacks.AttackTagNormal), 0)
+	tick(t, c, 30*60)
+	near(t, elevation(c, ana, attacks.AttackTagDirectStellarConduct), 0.05)
+}
+
+func TestAnastasyaHonorC6(t *testing.T) {
+	for _, swirl := range []bool{false, true} {
+		c := team(t, 1, 1)
+		a := c.Player.ByIndex(ana)
+		if swirl {
+			a.AddStatus(reactable.SswKey, 480, false)
+		}
+		cd := a.Stat(attributes.CD)
+		var hits int
+		c.Events.Subscribe(event.OnEnemyHit, func(args ...any) {
+			hit := args[1].(*info.AttackEvent)
+			if !strings.HasPrefix(hit.Info.Abil, "Doom 3 (C6)") {
+				return
+			}
+			hits++
+			mult := 3.31217
+			if swirl {
+				mult = 4.96825
+			}
+			near(t, hit.Info.Mult, 2.5*mult)
+			near(t, hit.Info.Elevation, 0.25)
+			near(t, hit.Snapshot.Stats[attributes.CD]-cd, 4*0.12*1.3)
+			near(t, hit.Snapshot.Stats[attributes.EM], 2*60*1.3)
+		}, "test")
+		if _, err := a.Skill(map[string]int{"hold": 1}); err != nil {
+			t.Fatal(err)
+		}
+		tick(t, c, 56)
+		if ready, _ := a.ActionReady(action.ActionSkill, map[string]int{"hold": 1}); ready {
+			t.Fatal("hold used C6")
+		}
+		if _, err := a.Skill(nil); err != nil {
+			t.Fatal(err)
+		}
+		tick(t, c, 102)
+		if hits != 1 {
+			t.Fatalf("Doom count %d", hits)
+		}
+		if ready, _ := a.ActionReady(action.ActionSkill, nil); ready {
+			t.Fatal("Doom repeated")
+		}
+		near(t, a.Stat(attributes.CD)-cd, 0.12*1.3)
+		near(t, elevation(c, odette, attacks.AttackTagDirectStellarConduct), 0.05)
+		tick(t, c, 900)
+		near(t, elevation(c, ana, attacks.AttackTagReactionStellarSwirl), 0.25)
+		near(t, elevation(c, mitya, attacks.AttackTagDirectStellarSwirl), 0.05)
+		tick(t, c, 900)
+		near(t, elevation(c, ana, attacks.AttackTagDirectStellarConduct), 0.05)
+	}
+}
+
+func TestAnastasyaC6SealWindow(t *testing.T) {
+	c := team(t, 1, 1)
+	a := c.Player.ByIndex(ana)
+	if _, err := a.Skill(map[string]int{"hold": 1}); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 56)
+	if _, err := a.Burst(nil); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, c, 122)
+	if ready, _ := a.ActionReady(action.ActionSkill, nil); !ready {
+		t.Fatal("missing C6 during seal")
+	}
+	for _, frames := range []int{21, 33, 25, 44, 79, 21} {
+		if _, err := a.Attack(nil); err != nil {
+			t.Fatal(err)
+		}
+		tick(t, c, frames)
+	}
+	if ready, _ := a.ActionReady(action.ActionSkill, nil); ready {
+		t.Fatal("C6 still available after seal broke")
+	}
+	if ready, _ := a.ActionReady(action.ActionSkill, map[string]int{"unseal": 1}); !ready {
+		t.Fatal("normal unseal unavailable")
 	}
 }

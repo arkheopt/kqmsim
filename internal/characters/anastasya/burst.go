@@ -158,6 +158,7 @@ func (c *char) burstInit() {
 			}
 
 			if c.unsealReady[char.Index()] {
+				c.unsealReady[char.Index()] = false
 				char.Sealed = false
 			}
 		}
@@ -233,6 +234,7 @@ func (c *char) burstUnsealPoints(amt float64) {
 			} else {
 				// this char is ready to be unsealed using the burst skill
 				c.unsealReady[char.Index()] = true
+				c.c6OnUnseal()
 			}
 		}
 	}
@@ -275,6 +277,7 @@ func (c *char) burstHonor(_ map[string]int) (action.Info, error) {
 			if char.Index() == c.Index() {
 				continue
 			}
+			c.unsealReady[char.Index()] = false
 			char.Sealed = true
 		}
 		c.unsealPoints = 120
@@ -391,7 +394,6 @@ func (c *char) skillDoom(unseal int) (action.Info, error) {
 	char.Sealed = false
 	c.Core.Log.NewEvent("swap unsealed", glog.LogCooldownEvent, unseal)
 	c.a1OnUnseal(char)
-	c.c6OnUnseal()
 	return action.Info{
 		Frames:          frames.NewAbilFunc(skillDoomFrames[counter]),
 		AnimationLength: skillDoomFrames[counter][action.ActionAttack],
