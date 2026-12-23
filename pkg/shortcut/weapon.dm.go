@@ -407,6 +407,8 @@ var WeaponNameToKey = map[string]keys.Weapon{
 	"tidalshadow":                     keys.TidalShadow,
 	"tomeoftheeternalflow":            keys.TomeOfTheEternalFlow,
 	"eternalflow":                     keys.TomeOfTheEternalFlow,
+	"torrentsofspring":                keys.TorrentsOfSpring,
+	"torrents":                        keys.TorrentsOfSpring,
 	"toukaboushigure":                 keys.ToukabouShigure,
 	"shigure":                         keys.ToukabouShigure,
 	"umbrella":                        keys.ToukabouShigure,

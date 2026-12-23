@@ -1,0 +1,6 @@
+use: pipeline
+kind: weapon
+name: torrentsofspring
+
+shortcuts:
+  - torrents

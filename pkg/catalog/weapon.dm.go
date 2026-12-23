@@ -17801,6 +17801,86 @@ var WeaponMap = map[keys.Weapon]*model.WeaponData{
 			},
 		},
 	},
+	keys.TorrentsOfSpring: {
+		Id:          12517,
+		Key:         "torrentsofspring",
+		Rarity:      5,
+		WeaponClass: model.WeaponType_WEAPON_CLAYMORE,
+		ImageName:   "UI_EquipIcon_Claymore_Anchor_Awaken",
+		BaseStats: &model.WeaponStatsData{
+			BaseProps: []*model.WeaponProp{
+				{
+					PropType:     model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+					InitialValue: 49.1377,
+					Curve:        model.GrowCurveType_GROW_CURVE_ATTACK_303,
+				},
+				{
+					PropType:     model.FightPropType_FIGHT_PROP_ATTACK_PERCENT,
+					InitialValue: 0.036,
+					Curve:        model.GrowCurveType_GROW_CURVE_CRITICAL_301,
+				},
+			},
+			PromoData: []*model.PromotionData{
+				{
+					MaxLevel: 20,
+				},
+				{
+					MaxLevel: 40,
+					AddProps: []*model.PromotionAddProp{
+						{
+							PropType: model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+							Value:    31.1,
+						},
+					},
+				},
+				{
+					MaxLevel: 50,
+					AddProps: []*model.PromotionAddProp{
+						{
+							PropType: model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+							Value:    62.2,
+						},
+					},
+				},
+				{
+					MaxLevel: 60,
+					AddProps: []*model.PromotionAddProp{
+						{
+							PropType: model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+							Value:    93.4,
+						},
+					},
+				},
+				{
+					MaxLevel: 70,
+					AddProps: []*model.PromotionAddProp{
+						{
+							PropType: model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+							Value:    124.5,
+						},
+					},
+				},
+				{
+					MaxLevel: 80,
+					AddProps: []*model.PromotionAddProp{
+						{
+							PropType: model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+							Value:    155.6,
+						},
+					},
+				},
+				{
+					MaxLevel: 90,
+					AddProps: []*model.PromotionAddProp{
+						{
+							PropType: model.FightPropType_FIGHT_PROP_BASE_ATTACK,
+							Value:    186.7,
+						},
+					},
+				},
+			},
+		},
+	},
 	keys.ToukabouShigure: {
 		Id:          11422,
 		Key:         "toukaboushigure",

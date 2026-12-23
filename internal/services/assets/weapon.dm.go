@@ -228,6 +228,7 @@ var weaponMap = map[string]string{
 	"thunderingpulse":                 "UI_EquipIcon_Bow_Narukami_Awaken",
 	"tidalshadow":                     "UI_EquipIcon_Claymore_Vorpal_Awaken",
 	"tomeoftheeternalflow":            "UI_EquipIcon_Catalyst_Iudex_Awaken",
+	"torrentsofspring":                "UI_EquipIcon_Claymore_Anchor_Awaken",
 	"toukaboushigure":                 "UI_EquipIcon_Sword_Kasabouzu_Awaken",
 	"travelershandysword":             "UI_EquipIcon_Sword_Traveler_Awaken",
 	"tulaytullahsremembrance":         "UI_EquipIcon_Catalyst_Alaya_Awaken",
