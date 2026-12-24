@@ -1,0 +1,13 @@
+use: pipeline
+kind: weapon
+name: starsealededict
+
+shortcuts:
+  - edict
+  - starsealed
+
+talents:
+  - skillEM: passive#0
+  - stackEM: passive#1
+  - stackCD: passive#2
+  - skillDuration: passive#3
