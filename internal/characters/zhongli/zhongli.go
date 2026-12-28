@@ -3,7 +3,6 @@ package zhongli
 import (
 	tmpl "github.com/genshinsim/gcsim/internal/template/character"
 	"github.com/genshinsim/gcsim/pkg/core"
-	"github.com/genshinsim/gcsim/pkg/core/action"
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
 )
@@ -11,7 +10,7 @@ import (
 type char struct {
 	*tmpl.Character
 	steles                                     []*stoneStele
-	maxStele                                   int
+	maxStele, steleID                          int
 	hasAccord                                  bool
 	lithicRadius, resonanceRadius, spearRadius float64
 	spearDelay, nextResonance, nextSpear       int
@@ -43,9 +42,6 @@ func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) er
 	c.maxStele = 1
 	if c.Base.Cons >= 1 {
 		c.maxStele = 2
-		if c.Enlightened.IsSome() {
-			c.SetNumCharges(action.ActionSkill, 2)
-		}
 	}
 
 	w.Character = &c

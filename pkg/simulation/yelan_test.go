@@ -261,13 +261,13 @@ func TestYelanShenhe(t *testing.T) {
 		t.Fatal("expected five quills consumed")
 	}
 	cd := s.y.Stat(attributes.CD)
-	s.near(s.hits["Exquisite Breakthrough Barb"][0].Snapshot.Stats[attributes.CD], cd+1.7)
-	s.near(s.hits["Exquisite Throw"][0].Snapshot.Stats[attributes.CD], cd+.7)
+	s.near(s.hits["Exquisite Breakthrough Barb"][0].Snapshot.Stats[attributes.CD], cd+1.8)
+	s.near(s.hits["Exquisite Throw"][0].Snapshot.Stats[attributes.CD], cd+.8)
 	if _, err := s.y.Attack(nil); err != nil {
 		t.Fatal(err)
 	}
 	s.wait(45)
-	s.near(s.hits["Breakthrough Barb"][0].Snapshot.Stats[attributes.CD], cd+1.7)
+	s.near(s.hits["Breakthrough Barb"][0].Snapshot.Stats[attributes.CD], cd+1.8)
 	if s.y.Tags["shenhe-quill"] != before-5 {
 		t.Fatal("charged attack spent a quill")
 	}

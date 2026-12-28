@@ -100,10 +100,10 @@ func TestYanfeiChargeBonuses(t *testing.T) {
 		seals             int
 		pyro, crit, scale float64
 	}{
-		{0, 1, true, 3, .35, .8, 2.4},
+		{0, 1, true, 3, .15, .8, 2.4},
 		{6, 0, true, 4, .2, .8, 1},
 		{6, 1, false, 4, .2, 1, 1},
-		{6, 1, true, 4, .4, 1, 2.4},
+		{6, 1, true, 4, .2, 1, 2.4},
 	} {
 		t.Run(fmt.Sprint(tc), func(t *testing.T) {
 			c := yanfeiTeam(t, tc.cons, tc.enlightened, tc.yin)
@@ -238,7 +238,10 @@ func TestYanfeiSealedVerdict(t *testing.T) {
 				if len(charges) != i+1 {
 					t.Fatal("missing charge")
 				}
-				checkBonus(t, charges[i], base+bonus, .8, 1.5999*2.4)
+				checkBonus(t, charges[i], base, .8, 1.5999*2.4)
+				if got := charges[i].Snapshot.Stats[attributes.DmgP]; math.Abs(got-bonus) > 1e-6 {
+					t.Fatalf("Sealed Verdict bonus: got %v, want %v", got, bonus)
+				}
 			}
 		})
 	}

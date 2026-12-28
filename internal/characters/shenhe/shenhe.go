@@ -53,8 +53,11 @@ func (c *char) Init() error {
 	c.skillBuff = make([]float64, attributes.EndStatType)
 	c.skillBuff[attributes.DmgP] = 0.15
 
+	if c.Enlightened.IsSome() {
+		c.skillBuff[attributes.DmgP] = 0.35
+	}
 	if c.Base.Cons >= 2 && c.hasAccord {
-		c.skillBuff[attributes.DmgP] = 0.6
+		c.skillBuff[attributes.DmgP] = 0.8
 	}
 
 	c.quillDamageMod()

@@ -91,7 +91,7 @@ type chargeBonus struct {
 
 func (b chargeBonus) apply(s info.Snapshot) info.Snapshot {
 	if b.verdict {
-		s.Stats[attributes.PyroP] += 0.2
+		s.Stats[attributes.DmgP] += 0.2
 	}
 	s.Stats[attributes.CR] += b.crit
 	return s

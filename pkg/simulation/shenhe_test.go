@@ -97,7 +97,7 @@ func TestShenheA4AndQuota(t *testing.T) {
 		cons, enabled, yang int
 		bonus               float64
 	}{
-		{"legacy", 2, 0, 1, .15}, {"C0", 0, 1, 1, .15}, {"C1", 1, 1, 0, .15}, {"C2 without Accord", 2, 1, 0, .15}, {"C2 Accord", 2, 1, 1, .6},
+		{"legacy", 2, 0, 1, .15}, {"C0", 0, 1, 1, .35}, {"C1", 1, 1, 0, .35}, {"C2 without Accord", 2, 1, 0, .35}, {"C2 Accord", 2, 1, 1, .8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newShenheSim(t, tc.cons, tc.enabled, tc.yang, 1)
@@ -149,7 +149,7 @@ func TestShenheHydroAndGrandAccord(t *testing.T) {
 	s.near(s.hit(3, attacks.AttackTagNormal, attributes.Cryo).Info.FlatDmg, .82181*atk)
 	s.near(s.hit(2, attacks.AttackTagPlunge, attributes.Hydro).Info.FlatDmg, .82181*atk)
 	s.Status.Add(keys.GrandAccordKey, 10)
-	s.near(sh.TotalAtk(), atk+.3*sh.Stat(attributes.BaseATK))
+	s.near(sh.TotalAtk(), atk+.5*sh.Stat(attributes.BaseATK))
 	s.near(s.hit(2, attacks.AttackTagElementalBurst, attributes.Hydro).Info.FlatDmg, .82181*sh.TotalAtk())
 	advance(t, s.Core, 12)
 	s.near(s.hit(2, attacks.AttackTagElementalArt, attributes.Hydro).Info.FlatDmg, .82181*atk)
@@ -173,7 +173,7 @@ func TestShenheC6(t *testing.T) {
 				ele := ch.Base.Element
 				cd := ch.Stat(attributes.CD)
 				quill := .97019 * s.Player.ByIndex(0).TotalAtk()
-				extra := .7 * float64(tc.enabled*tc.yang)
+				extra := .8 * float64(tc.enabled*tc.yang)
 				if actor == 2 && extra == 0 {
 					s.near(s.hit(actor, attacks.AttackTagNormal, ele).Info.FlatDmg, 0)
 					continue
@@ -230,7 +230,7 @@ func TestShenheC4(t *testing.T) {
 					rawCR = args[1].(*info.AttackEvent).Snapshot.Stats[attributes.CR]
 				}, "shenhe-pre-resonance")
 				second := s.skill(hold)
-				s.near(second.Snapshot.Stats[attributes.DmgP], .6+.05*float64(min(count, 50)))
+				s.near(second.Snapshot.Stats[attributes.DmgP], .8+.05*float64(min(count, 50)))
 				bonus := 0.
 				if count >= 10 {
 					bonus = 1
@@ -252,7 +252,7 @@ func TestShenheC6Targets(t *testing.T) {
 	}
 	cd := s.Player.ByIndex(2).Stat(attributes.CD)
 	s.near(s.hits[0].Info.FlatDmg, .97019*s.Player.ByIndex(0).TotalAtk())
-	s.near(s.hits[0].Snapshot.Stats[attributes.CD], cd+.7)
+	s.near(s.hits[0].Snapshot.Stats[attributes.CD], cd+.8)
 	s.near(s.hits[1].Info.FlatDmg, 0)
 	s.near(s.hits[1].Snapshot.Stats[attributes.CD], cd)
 }
@@ -277,7 +277,7 @@ func TestShenheGanyu(t *testing.T) {
 		}
 		mult, extra := .82181, 0.
 		if cons == 6 {
-			mult, extra = .97019, .7
+			mult, extra = .97019, .8
 		} else {
 			quota -= 3
 		}

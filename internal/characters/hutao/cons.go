@@ -30,7 +30,7 @@ func (c *char) c1AccordInit() {
 	}
 
 	m := make([]float64, attributes.EndStatType)
-	m[attributes.DmgP] = 0.33
+	m[attributes.DmgP] = 0.20
 	c.AddAttackMod(character.AttackMod{
 		Base: modifier.NewBaseWithHitlag("hutao-c1-accord", -1),
 		Amount: func(atk *info.AttackEvent, t info.Target) []float64 {
@@ -77,7 +77,7 @@ func (c *char) c1AccordOnNa() {
 		return
 	}
 
-	c.c1Stacks = min(c.c1Stacks+1, 4)
+	c.c1Stacks = min(c.c1Stacks+1, 3)
 }
 
 func (c *char) c1AccordCaFlatDmg() float64 {
@@ -95,8 +95,8 @@ func (c *char) c1AccordCaFlatDmg() float64 {
 
 	scaling := 0.30 * float64(c.c1Stacks)
 
-	if c.c1Stacks >= 4 {
-		scaling += 3.8
+	if c.c1Stacks >= 3 {
+		scaling += 3.1
 	}
 	c.c1Stacks = 0
 	c.c1CaCount++
@@ -198,16 +198,20 @@ func (c *char) checkc6() {
 	if c.CurrentHPRatio() > limit {
 		return
 	}
-	if c.CurrentHP() <= 0 {
-		if c.StatusIsActive(c6HealIcdKey) {
-			return
-		}
-		hp := 1.0
-		if c.hasAccord {
-			hp = c.MaxHP() * .4
-		}
-		c.SetHPByAmount(hp)
+	lethal := c.CurrentHP() <= 0
+	if lethal && c.StatusIsActive(c6HealIcdKey) {
+		return
+	}
+	if lethal || (c.hasAccord && c.CurrentHP() <= 1+1e-9 && !c.StatusIsActive(c6HealIcdKey)) {
 		c.AddStatus(c6HealIcdKey, 3600, false)
+		if c.hasAccord {
+			c.Core.Player.Heal(info.HealInfo{
+				Caller: c.Index(), Target: c.Index(), Message: "Butterfly's Embrace",
+				Type: info.HealTypePercent, Src: .4, Bonus: c.Stat(attributes.Heal),
+			})
+		} else {
+			c.SetHPByAmount(1)
+		}
 	}
 
 	// check if c6 is on icd

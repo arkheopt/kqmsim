@@ -73,14 +73,6 @@ func (c *char) a4CB(a info.AttackCB) {
 	})
 }
 
-// Enlightenment: Overbalanced
-// Accord: While the condensed field created by Elemental Skill Spirit Blade: Chonghua's Layered Frost is active,
-// his Normal and Charged Attacks will also summon Spirit Blades to perform Coordinated Attacks on nearby opponents
-// when they hit opponents. These blades deal an additional 40% of the Cryo explosion DMG from his Elemental Skill Spirit Blade: Chonghua's Layered Frost.
-// This effect can trigger once every 3s. You must first unlock the Ascension Talent Rimechaser Blade.
-//
-// Grand Accord: While the condensed field created by Elemental Skill Spirit Blade: Chonghua's Layered Frost is active,
-// Chongyun deals 100% increased Elemental Skill DMG.
 func (c *char) enlightenedInit() {
 	if c.Enlightened != character.EnlightenedYang {
 		return
@@ -102,9 +94,6 @@ func (c *char) enlightenedInit() {
 			if c.Core.Status.Duration(keys.GrandAccordKey) == 0 {
 				return nil
 			}
-			if c.Core.Status.Duration(skillFieldKey) == 0 {
-				return nil
-			}
 
 			return m
 		},
@@ -122,7 +111,7 @@ func (c *char) enlightenedInit() {
 		if atk.Info.AttackTag != attacks.AttackTagNormal && atk.Info.AttackTag != attacks.AttackTagExtra {
 			return
 		}
-		if c.Core.Status.Duration(skillFieldKey) == 0 {
+		if c.Core.Status.Duration(skillFieldKey) == 0 || c.Core.Player.Active() != c.Index() || !c.Core.Combat.Player().IsWithinArea(c.skillArea) {
 			return
 		}
 		if c.StatusIsActive(enlightenedICDKey) {

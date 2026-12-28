@@ -19,7 +19,7 @@ func (c *char) c1Init() {
 	}
 
 	c.c1Buff = make([]float64, attributes.EndStatType)
-	c.c1Buff[attributes.ElectroP] = 0.15
+	c.c1Buff[attributes.ElectroP] = 0.30
 }
 
 func (c *char) c1OnThunderbrandApply() {
@@ -127,7 +127,7 @@ func (c *char) c4Init() {
 		if !ok {
 			return
 		}
-		if atk.Info.ActorIndex == c.Core.Player.Active() {
+		if atk.Info.ActorIndex < 0 || atk.Info.SourceIsSim || atk.Info.ActorIndex == c.Core.Player.Active() {
 			return
 		}
 
@@ -179,7 +179,7 @@ func (c *char) c6Init() {
 	if c.Enlightened.IsNone() {
 		return
 	}
-	c.c6buff[attributes.CD] = 0.06
+	c.c6buff[attributes.CD] = 0.12
 }
 
 func (c *char) c6(src string) {

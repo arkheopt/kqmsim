@@ -11,6 +11,11 @@ import (
 const particleICDKey = "zhongli-particle-icd"
 
 func (c *char) newStele(dur, destroyAfter int) {
+	player := c.Core.Combat.Player()
+	c.newSteleAt(info.CalcOffsetPoint(player.Pos(), info.Point{Y: 3}, player.Direction()), dur, destroyAfter)
+}
+
+func (c *char) newSteleAt(stelePos info.Point, dur, destroyAfter int) {
 	flat := c.a4Skill()
 	// deal damage when created
 	ai := info.AttackInfo{
@@ -27,12 +32,12 @@ func (c *char) newStele(dur, destroyAfter int) {
 		FlatDmg:    flat,
 	}
 	steleDir := c.Core.Combat.Player().Direction()
-	stelePos := info.CalcOffsetPoint(c.Core.Combat.Player().Pos(), info.Point{Y: 3}, steleDir)
 	c.Core.QueueAttack(ai, combat.NewCircleHitOnTarget(stelePos, nil, 2), 0, 0, c.particleCB())
 
-	// create a construct
+	// Two steles can spawn on the same frame.
+	c.steleID--
 	con := &stoneStele{
-		src:    c.Core.F,
+		src:    c.steleID,
 		expiry: c.Core.F + dur,
 		c:      c,
 		dir:    steleDir,

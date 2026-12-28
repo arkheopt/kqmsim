@@ -105,8 +105,8 @@ func TestZhongliAccord(t *testing.T) {
 	for _, ally := range []string{"", "yelan", "ganyu", "shenhe"} {
 		s := newZhongliSim(t, 1, 1, ally)
 		s.check("accord", ally != "")
-		if s.z.Charges(action.ActionSkill) != 2 {
-			t.Fatal("missing second charge")
+		if s.z.Charges(action.ActionSkill) != 1 {
+			t.Fatal("unexpected second charge")
 		}
 		s.skill(0, 0)
 		s.wait(25)
@@ -118,14 +118,19 @@ func TestZhongliAccord(t *testing.T) {
 		if ally == "" {
 			continue
 		}
+		hp := s.z.Stat(attributes.HPP)
+		other := s.Player.ByIndex(1)
+		otherHP := other.Stat(attributes.HPP)
 		s.Player.SetActive(1)
 		s.Events.Emit(event.OnSkill, 1)
 		if s.Status.Duration(keys.GrandAccordKey) <= 0 {
 			t.Fatal("missing Grand Accord", ally)
 		}
-		s.near(s.Player.Shields.ShieldBonus(), .25)
+		s.near(s.z.Stat(attributes.HPP), hp+.25)
+		s.near(other.Stat(attributes.HPP), otherHP+.25)
 		s.Combat.Player().SetPos(info.Point{X: 20})
 		s.check("lithic-unity", false)
+		s.near(other.Stat(attributes.HPP), otherHP+.25)
 		s.near(s.Player.Shields.ShieldBonus(), 0)
 	}
 }
@@ -180,24 +185,22 @@ func TestZhongliPillarSnapshots(t *testing.T) {
 	if buffed <= base {
 		t.Fatal("missing C4")
 	}
-	s.wait(140)
-	s.skill(0, 0)
-	s.wait(150)
+	s.wait(290)
 	s.check("lithic-count", 2)
 	s.count("Stone Stele (Tick)", 3)
 	s.count("Empyrean Resonance", 2)
-	for i, hp := range []float64{base, base, buffed} {
+	for i, hp := range []float64{base, buffed, buffed} {
 		s.near(s.hits["Stone Stele (Tick)"][i].Info.FlatDmg, .019*hp)
 	}
 	s.near(s.hits["Empyrean Resonance"][0].Info.FlatDmg, .259*buffed)
-	s.near(s.hits["Empyrean Resonance"][1].Info.FlatDmg, .3367*buffed)
+	s.near(s.hits["Empyrean Resonance"][1].Info.FlatDmg, .259*1.39*buffed)
 }
 
 func TestZhongliShieldAndBurst(t *testing.T) {
 	for _, enabled := range []int{0, 1} {
 		s := newZhongliSim(t, 4, enabled, "yelan")
 		s.check("accord", enabled == 1)
-		if s.z.Charges(action.ActionSkill) != 1+enabled {
+		if s.z.Charges(action.ActionSkill) != 1 {
 			t.Fatal("wrong charges")
 		}
 		hp := s.z.Stat(attributes.HPP)
@@ -209,7 +212,8 @@ func TestZhongliShieldAndBurst(t *testing.T) {
 		s.check("shielded", 1)
 		s.count("Planet Befall", 1)
 		q := s.hits["Planet Befall"][0]
-		s.near(q.Info.FlatDmg, .33*s.z.MaxHP())
+		s.near(q.Info.FlatDmg, (.33+.49*float64(enabled))*s.z.MaxHP())
+		s.check("stele-count", 2*enabled)
 		s.near(q.Snapshot.Stats[attributes.DmgP], 2*float64(enabled))
 		if q.Info.ICDTag != attacks.ICDTagElementalArt || q.Info.Durability != 100 {
 			t.Fatal("wrong burst ICD or gauge")
@@ -226,7 +230,7 @@ func TestZhongliShieldAndBurst(t *testing.T) {
 		s.check("shielded", 0)
 		s.Player.Shields.Add(&shield.Tmpl{Target: -1, ShieldType: shield.DionaSkill, HP: 500, Expires: s.F + 100})
 		s.hit(1)
-		s.near(s.hits["probe"][2].Snapshot.Stats[attributes.DmgP], 0)
+		s.near(s.hits["probe"][2].Snapshot.Stats[attributes.DmgP], .5*float64(enabled))
 	}
 }
 
@@ -258,6 +262,24 @@ func TestZhongliSpear(t *testing.T) {
 	s.hit(1)
 	s.wait(31)
 	s.count("Splendorous Heavens", 2)
+}
+
+func TestZhongliLithicUnity(t *testing.T) {
+	s := newZhongliSim(t, 6, 1, "ganyu")
+	s.skill(0, 0)
+	s.wait(30)
+	s.check("shielded", 0)
+	s.Player.SetActive(1)
+	for _, i := range []int{0, 1} {
+		s.hit(i)
+		snap := s.hits["probe"][i].Snapshot
+		s.near(snap.Stats[attributes.DmgP], .5)
+		s.near(snap.Stats[attributes.CD], s.Player.ByIndex(i).Stat(attributes.CD)+.8)
+	}
+	s.Combat.Player().SetPos(info.Point{X: 20})
+	s.hit(1)
+	s.near(s.hits["probe"][2].Snapshot.Stats[attributes.DmgP], 0)
+	s.near(s.hits["probe"][2].Snapshot.Stats[attributes.CD], s.Player.ByIndex(1).Stat(attributes.CD))
 }
 
 func TestZhongliHealing(t *testing.T) {
@@ -298,7 +320,7 @@ func TestZhongliResistance(t *testing.T) {
 		s.near(dmg/base, 1.05/.9)
 		s.wait(100)
 		s.hit(1)
-		shred := min(.1, s.z.MaxHP()*.0025/1000)
+		shred := min(.175, s.z.MaxHP()*.005/1000)
 		s.near(dmg/base, (1.05+shred/2)/.9)
 		s.Combat.Player().SetPos(info.Point{X: 20})
 		s.wait(365)
@@ -312,12 +334,13 @@ func TestZhongliDoubleStele(t *testing.T) {
 		s := newZhongliSim(t, 1, 1, "shenhe")
 		s.skill(0, 0)
 		s.wait(delay)
+		s.z.ResetActionCooldown(action.ActionSkill)
 		s.skill(0, 0)
 		s.wait(145)
 		s.count("Stone Stele (Tick)", 2)
 		s.count("Empyrean Resonance", 1+delay/108)
 		s.wait(300)
-		if s.z.Charges(action.ActionSkill) != 2 {
+		if s.z.Charges(action.ActionSkill) != 1 {
 			t.Fatal("charges not restored")
 		}
 	}
@@ -338,6 +361,7 @@ func TestZhongliSpearInterval(t *testing.T) {
 		s := newZhongliSim(t, 6, 1, "yelan")
 		s.skill(0, 0)
 		s.wait(delay)
+		s.z.ResetActionCooldown(action.ActionSkill)
 		s.skill(0, 0)
 		s.wait(135 - delay)
 		s.Player.SetActive(1)
@@ -353,6 +377,7 @@ func TestZhongliParticleCooldown(t *testing.T) {
 	s := newZhongliSim(t, 1, 1, "ganyu")
 	s.skill(0, 60)
 	s.wait(45)
+	s.z.ResetActionCooldown(action.ActionSkill)
 	s.skill(0, 0)
 	s.wait(102)
 	first := s.z.StatusExpiry("zhongli-particle-icd")

@@ -118,16 +118,13 @@ func TestHuTaoC1(t *testing.T) {
 		for i := range n {
 			s.normal(i)
 		}
-		s.check("c1-stacks", n)
+		s.check("c1-stacks", min(n, 3))
 		atk := s.h.TotalAtk()
 		a := s.charge()
-		s.near(a.Info.Mult, 2.42565*1.1)
-		scaling := .3 * float64(n)
-		if n == 4 {
-			scaling += 3.8
-		}
+		s.near(a.Info.Mult, 2.42565*1.05)
+		scaling := [...]float64{0, .3, .6, 4, 4}[n]
 		s.near(a.Info.FlatDmg, scaling*atk)
-		s.near(a.Snapshot.Stats[attributes.DmgP], .33)
+		s.near(a.Snapshot.Stats[attributes.DmgP], .20)
 		s.check("c1-stacks", 0)
 	}
 }
@@ -158,7 +155,7 @@ func TestHuTaoC2(t *testing.T) {
 	s.normal(0)
 	first := s.hits["Normal 0"][1]
 	s.near(first.Info.FlatDmg, 0)
-	s.near(first.Info.Mult, base*1.75)
+	s.near(first.Info.Mult, base*1.5)
 	s.normal(1)
 	s.near(s.hits["Normal 1"][0].Info.FlatDmg, .03*hp)
 	atk := s.h.TotalAtk()
@@ -226,6 +223,18 @@ func TestHuTaoC6(t *testing.T) {
 	s.check("c6-revive-ready", false)
 	s.wait(1800)
 	s.check("c6-revive-ready", true)
+}
+
+func TestHuTaoC6OneHP(t *testing.T) {
+	s := newTao(t, 6, 1, 1, 1, "")
+	s.h.SetHPByAmount(1)
+	s.wait(2)
+	s.near(s.h.CurrentHP(), 1+.4*s.h.MaxHP())
+	s.check("c6-active", true)
+	s.check("c6-revive-ready", false)
+	s.h.SetHPByAmount(1)
+	s.wait(125)
+	s.near(s.h.CurrentHP(), 1)
 }
 
 func TestHuTaoWalk(t *testing.T) {
@@ -348,5 +357,5 @@ func TestHuTaoN4CWalk(t *testing.T) {
 		t.Fatal("N4C walk did not reset normals")
 	}
 	ca := s.hits["Charge Attack"][0]
-	s.near(ca.Info.FlatDmg, 5*ca.Snapshot.Stats.TotalATK())
+	s.near(ca.Info.FlatDmg, 4*ca.Snapshot.Stats.TotalATK())
 }

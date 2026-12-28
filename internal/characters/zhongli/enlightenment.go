@@ -8,7 +8,6 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/keys"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
-	"github.com/genshinsim/gcsim/pkg/core/player/shield"
 	"github.com/genshinsim/gcsim/pkg/modifier"
 )
 
@@ -33,26 +32,41 @@ func (c *char) lithicCount() int {
 }
 
 func (c *char) initAccord() {
-	c.Core.Player.Shields.AddShieldBonusMod("zhongli-grand-accord", -1, func() (float64, bool) {
-		if c.Core.Status.Duration(keys.GrandAccordKey) > 0 && c.lithicCount() > 0 {
-			return .25, false
+	hp := make([]float64, attributes.EndStatType)
+	hp[attributes.HPP] = .25
+	for _, ch := range c.Core.Player.Chars() {
+		if ch.Enlightened.IsNone() {
+			continue
 		}
-		return 0, false
-	})
-	if c.Base.Cons >= 2 {
-		m := make([]float64, attributes.EndStatType)
-		m[attributes.DmgP] = .5
-		for _, ch := range c.Core.Player.Chars() {
-			ch.AddAttackMod(character.AttackMod{
-				Base: modifier.NewBase("zhongli-c2", -1),
-				Amount: func(a *info.AttackEvent, _ info.Target) []float64 {
-					if a.Info.ActorIndex == c.Core.Player.Active() && c.Core.Player.Shields.Get(shield.ZhongliJadeShield) != nil {
-						return m
-					}
-					return nil
-				},
-			})
-		}
+		ch.AddStatMod(character.StatMod{
+			Base:         modifier.NewBase("zhongli-grand-accord", -1),
+			AffectedStat: attributes.HPP,
+			Amount: func() []float64 {
+				if c.Core.Status.Duration(keys.GrandAccordKey) > 0 {
+					return hp
+				}
+				return nil
+			},
+		})
+	}
+	if c.Base.Cons < 2 {
+		return
+	}
+	m := make([]float64, attributes.EndStatType)
+	m[attributes.DmgP] = .5
+	if c.Base.Cons >= 6 {
+		m[attributes.CD] = .8
+	}
+	for _, ch := range c.Core.Player.Chars() {
+		ch.AddAttackMod(character.AttackMod{
+			Base: modifier.NewBase("zhongli-lithic-unity", -1),
+			Amount: func(a *info.AttackEvent, _ info.Target) []float64 {
+				if (a.Info.ActorIndex == c.Index() || a.Info.ActorIndex == c.Core.Player.Active()) && c.lithicCount() > 0 {
+					return m
+				}
+				return nil
+			},
+		})
 	}
 	if c.Base.Cons >= 6 {
 		c.Core.Events.Subscribe(event.OnEnemyHit, c.onSpearHit, spearKey)
@@ -75,7 +89,7 @@ func (c *char) onResonance() {
 	hp := c.MaxHP()
 	mult := .259
 	if c.Base.Cons >= 1 && n >= 2 {
-		mult *= 1.3
+		mult *= 1.39
 	}
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(), Abil: "Empyrean Resonance",
@@ -85,7 +99,7 @@ func (c *char) onResonance() {
 	area := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, c.resonanceRadius)
 	c.Core.QueueAttack(ai, area, 0, 0, func(a info.AttackCB) {
 		if e, ok := a.Target.(info.Enemy); ok {
-			reduceRes(e, "zhongli-empyrean-", min(.1, hp*.0025/1000), 360)
+			reduceRes(e, "zhongli-empyrean-", min(.175, hp*.005/1000), 360)
 		}
 	})
 }

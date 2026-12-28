@@ -29,6 +29,7 @@ const a4BuffKey = "xiao-a4"
 // Additionally implements A4
 // Using Lemniscatic Wind Cycling increases the DMG of subsequent uses of Lemniscatic Wind Cycling by 15%. This effect lasts for 7s and has a maximum of 3 stacks. Gaining a new stack refreshes the duration of this effect.
 func (c *char) Skill(p map[string]int) (action.Info, error) {
+	c.addFeatheredFightStack()
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(),
 		Abil:       "Lemniscatic Wind Cycling",
@@ -38,7 +39,7 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 		StrikeType: attacks.StrikeTypeSlash,
 		Element:    attributes.Anemo,
 		Durability: 25,
-		Mult:       skill[c.TalentLvlSkill()],
+		Mult:       skill[c.TalentLvlSkill()] * (1.0 + c.a4SkillMult),
 	}
 
 	// Cannot create energy during burst uptime
@@ -58,6 +59,7 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 		0,
 		skillHitmark,
 		particleCB,
+		c.makeA1Cb(),
 	)
 
 	if c.Base.Ascension >= 4 {
@@ -69,7 +71,7 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
 	// Can simply return early
 	if c.Base.Cons >= 6 && c.StatusIsActive(c6BuffKey) {
 		c.Core.Log.NewEvent("xiao c6 active, Xiao E used, no charge used, no CD", glog.LogCharacterEvent, c.Index()).
-			Write("c6 remaining duration", c.Core.Status.Duration("xiaoc6"))
+			Write("c6 remaining duration", c.StatusDuration(c6BuffKey))
 	} else {
 		c.SetCD(action.ActionSkill, 600)
 	}

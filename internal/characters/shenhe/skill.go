@@ -208,7 +208,7 @@ func (c *char) quillDamageMod() {
 			char.Tags[quillKey]--
 		}
 		if c.Base.Cons >= 6 && c.hasAccord {
-			atk.Snapshot.Stats[attributes.CD] += .7
+			atk.Snapshot.Stats[attributes.CD] += .8
 		}
 		amt := skillpp[c.TalentLvlSkill()] * c.TotalAtk()
 		if c.Core.Flags.LogDebug {

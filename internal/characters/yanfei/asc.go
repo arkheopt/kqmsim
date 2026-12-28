@@ -76,7 +76,7 @@ func (c *char) makeA4CB(bonus chargeBonus) info.AttackCBFunc {
 }
 
 // Liyue Passive Contract: Charged Attacks deal 240% of their original DMG.
-// Additionally, Yanfei gains the Sealed Verdict effect when she reaches the maximum number of Scarlet Seals: Her next Charged Attack gains a 20% Pyro DMG Bonus.
+// Additionally, Yanfei gains the Sealed Verdict effect when she reaches the maximum number of Scarlet Seals: Her next Charged Attack deals 20% increased DMG.
 // Grand Accord: Gain a 30% Pyro DMG Bonus.
 func (c *char) enlightenedInit() {
 	if c.Enlightened != character.EnlightenedYang {

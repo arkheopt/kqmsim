@@ -98,7 +98,7 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 
 			snap := c.Snapshot(&ai)
 			if skip > 0 && c.hasAccord {
-				snap.Stats[attributes.CD] += .6
+				snap.Stats[attributes.CD] += 1
 			}
 			enhanced := c.hasAccord && c.soloCryo && c.consumeLotus()
 			extra := c.codexStacks > 0
@@ -136,14 +136,14 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 			ai.Abil = bloomName
 			ai.Mult = ffb[c.TalentLvlAttack()]
 			if enhanced {
-				ai.Mult *= 3
+				ai.Mult *= 4
 			}
 			ai.HitWeakPoint = false
 			area := combat.NewCircleHitOnTarget(c.Core.Combat.PrimaryTarget(), nil, 5)
 			c.Core.QueueAttackWithSnap(ai, snap, area, travel+18, c1cb)
 			if extra {
 				ai.Abil = codexName
-				ai.Mult = 2 * ffb[c.TalentLvlAttack()]
+				ai.Mult = 3 * ffb[c.TalentLvlAttack()]
 				ai.PoiseDMG = 30
 				c.Core.QueueAttackWithSnap(ai, snap, area, travel+18, c1cb)
 			}

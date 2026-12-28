@@ -57,7 +57,7 @@ func (c *char) enlightenedInit() {
 	}
 
 	m := make([]float64, attributes.EndStatType)
-	m[attributes.ATKP] = 0.3
+	m[attributes.ATKP] = 0.5
 	c.AddStatMod(character.StatMod{
 		Base:         modifier.NewBase("shenhe-grand-accord", -1),
 		AffectedStat: attributes.ATKP,
