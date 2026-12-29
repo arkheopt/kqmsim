@@ -17,19 +17,14 @@ import (
 var burstFrames []int
 
 const (
-	burstHeal    = 4 // First heal is about 4f after hitmark
-	burstHitmark = 75
-	burstKey     = "xianyun-burst"
-	// 16 seconds duration
+	burstHeal      = 4 // First heal is about 4f after hitmark
+	burstHitmark   = 75
+	burstKey       = "xianyun-burst"
 	burstDuration  = 16 * 60
 	burstRadius    = 7
 	burstDoTRadius = 4.8
 	burstDoTDelay  = 5
-	// TODO: fragile
-	// used to make sure that only 1 plunge dmg instance consumes an adeptal assistance stack
-	// purely needed because of kazuha a1 right now
-	lossKey = "xianyun-burst-loss-icd"
-	lossIcd = 3
+	lossKey        = "xianyun-burst-loss-icd"
 
 	starwickerAbilKey = "Starwicker"
 )
@@ -72,7 +67,7 @@ func (c *char) burstCast() {
 			Mult:       burst[c.TalentLvlBurst()],
 		}
 
-		burstArea := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 7)
+		burstArea := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, burstRadius)
 		c.Core.QueueAttack(ai, burstArea, 0, 0)
 
 		c.Core.Player.Heal(info.HealInfo{
@@ -83,95 +78,91 @@ func (c *char) burstCast() {
 			Bonus:   c.Stat(attributes.Heal),
 		})
 
-		c.AddStatus(burstKey, burstDuration+c.grandAccordAddBurstDuration(), false)
+		duration := burstDuration
+		if c.hasAccord {
+			duration += 4 * 60
+		}
+		c.AddStatus(burstKey, duration, false)
 
 		c.c6()
 
 		for _, char := range c.Core.Player.Chars() {
 			// Due to the mechanism for how other characters check if they can do higher jumps
 			// The other characters need to have the buff status on themselves.
-			char.AddStatus(player.XianyunAirborneBuff, burstDuration+c.grandAccordAddBurstDuration(), false)
+			char.AddStatus(player.XianyunAirborneBuff, duration, false)
 		}
 
 		c.adeptalAssistStacks = 8
 		c.c4AdeptalAssistStacks = 2
 
-		// TODO: From the frames sheet the heal timings are kind of all over the place
-		for i := burstHeal; i <= burstHeal+burstDuration; i += 2.5 * 60 {
-			// Unaffected by hitlag
-			c.Core.Tasks.Add(c.burstHealDoT, i)
+		src := c.Core.F
+		c.burstSrc = src
+		for i := burstHeal; i < duration; i += 150 {
+			c.Core.Tasks.Add(func() {
+				if c.burstSrc == src && c.StatusIsActive(burstKey) {
+					c.burstHealDoT()
+				}
+			}, i)
 		}
-
-		c.a4StartUpdate()
+		if c.Base.Ascension >= 4 {
+			c.a4AtkUpdate(src)()
+		}
 	}, burstHitmark)
 }
 
 func (c *char) burstPlungeDoTTrigger() {
 	c.Core.Events.Subscribe(event.OnApplyAttack, func(args ...any) {
-		// ApplyAttack occurs only once per attack, so we do not need to add an ICD status
-		atk := args[0].(*info.AttackEvent)
-
-		// TODO: fragile
-		// needs to be like this because of raiden q plunge being burst dmg not plunge dmg
-		if atk.Info.AttackTag != attacks.AttackTagPlunge &&
-			!strings.Contains(atk.Info.Abil, "Low Plunge") &&
-			!strings.Contains(atk.Info.Abil, "High Plunge") {
+		ai := args[0].(*info.AttackEvent).Info
+		plunge := ai.AttackTag == attacks.AttackTagPlunge
+		if !plunge && !strings.Contains(ai.Abil, "Low Plunge") && !strings.Contains(ai.Abil, "High Plunge") {
 			return
 		}
-
-		if atk.Info.Durability == 0 {
-			// plunge collisions have 0 durability
-			return
-		}
-
+		c.a4Pending = false
 		active := c.Core.Player.ActiveChar()
-		if active.Index() != atk.Info.ActorIndex {
+		if ai.ActorIndex != active.Index() || ai.Durability == 0 || strings.Contains(ai.Abil, "Collision") || !active.StatusIsActive(player.XianyunAirborneBuff) || c.adeptalAssistStacks == 0 {
 			return
 		}
-		if !active.StatusIsActive(player.XianyunAirborneBuff) {
-			return
-		}
-
-		if c.adeptalAssistStacks <= 0 {
-			return
-		}
-
-		if c.StatusIsActive(lossKey) {
-			return
-		}
-		c.AddStatus(lossKey, lossIcd, false)
-
-		aoe := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, burstDoTRadius)
-		ai := info.AttackInfo{
-			ActorIndex: c.Index(),
-			Abil:       starwickerAbilKey,
-			AttackTag:  attacks.AttackTagElementalBurst,
-			ICDTag:     attacks.ICDTagElementalBurst,
-			ICDGroup:   attacks.ICDGroupDefault,
-			StrikeType: attacks.StrikeTypeDefault,
-			Element:    attributes.Anemo,
-			Durability: 25,
-			Mult:       burstDot[c.TalentLvlBurst()],
-		}
-		c.Core.QueueAttack(
-			ai,
-			aoe,
-			burstDoTDelay,
-			burstDoTDelay,
-			c.grandAccordShredCB(),
-		)
-		c.adeptalAssistStacks--
-		c.Core.Log.NewEvent("Xianyun Adeptal Assistance stack consumed", glog.LogPreDamageMod, c.Core.Player.Active()).
-			Write("effect_ends_at", c.StatusExpiry(player.XianyunAirborneBuff)).
-			Write("stacks_left", c.adeptalAssistStacks)
-		if c.adeptalAssistStacks == 0 {
-			for _, char := range c.Core.Player.Chars() {
-				char.DeleteStatus(player.XianyunAirborneBuff)
+		if !active.StatusIsActive(lossKey) {
+			window := 3
+			if c.Enlightened.IsSome() {
+				window = 24
 			}
+			active.AddStatus(lossKey, window, true)
+			c.starwickerAttack()
 		}
-		// keep a window open for a4 to be able to apply
-		c.AddStatus(a4WindowKey, 1, false)
+		c.a4Pending = plunge
 	}, "xianyun-starwicker-plunge-hook")
+}
+
+func (c *char) starwickerAttack() {
+	aoe := combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, burstDoTRadius)
+	ai := info.AttackInfo{
+		ActorIndex: c.Index(),
+		Abil:       starwickerAbilKey,
+		AttackTag:  attacks.AttackTagElementalBurst,
+		ICDTag:     attacks.ICDTagElementalBurst,
+		ICDGroup:   attacks.ICDGroupDefault,
+		StrikeType: attacks.StrikeTypeDefault,
+		Element:    attributes.Anemo,
+		Durability: 25,
+		Mult:       burstDot[c.TalentLvlBurst()],
+	}
+	c.Core.QueueAttack(
+		ai,
+		aoe,
+		burstDoTDelay,
+		burstDoTDelay,
+		c.grandAccordShredCB(),
+	)
+	c.adeptalAssistStacks--
+	c.Core.Log.NewEvent("Xianyun Adeptal Assistance stack consumed", glog.LogPreDamageMod, c.Core.Player.Active()).
+		Write("effect_ends_at", c.StatusExpiry(player.XianyunAirborneBuff)).
+		Write("stacks_left", c.adeptalAssistStacks)
+	if c.adeptalAssistStacks == 0 {
+		for _, char := range c.Core.Player.Chars() {
+			char.DeleteStatus(player.XianyunAirborneBuff)
+		}
+	}
 }
 
 func (c *char) burstHealDoT() {

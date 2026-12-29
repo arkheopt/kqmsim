@@ -17,8 +17,9 @@ type char struct {
 	skillWasC6            bool
 	skillEnemiesHit       []info.TargetKey
 	a1Buffer              []int
+	a4Pending             bool
 	a4Atk                 float64
-	a4src                 int
+	burstSrc              int
 	a4Max                 float64
 	a4Ratio               float64
 	adeptalAssistStacks   int
@@ -52,6 +53,8 @@ func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) er
 }
 
 func (c *char) Init() error {
+	c.enlightenedInit()
+
 	c.a1Buffer = make([]int, len(c.Core.Player.Chars()))
 	c.a1()
 	c.a4()
@@ -60,7 +63,6 @@ func (c *char) Init() error {
 	c.c2()
 
 	c.burstPlungeDoTTrigger()
-	c.enlightenedInit()
 	return nil
 }
 
@@ -78,7 +80,12 @@ func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Fail
 
 func (c *char) Condition(fields []string) (any, error) {
 	switch fields[0] {
+	case "accord":
+		return c.hasAccord, nil
 	case "adeptal-assistance":
+		if !c.StatusIsActive(burstKey) {
+			return 0, nil
+		}
 		return c.adeptalAssistStacks, nil
 	default:
 		return c.Character.Condition(fields)

@@ -5,6 +5,7 @@ import (
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/glog"
 	"github.com/genshinsim/gcsim/pkg/core/info"
+	"github.com/genshinsim/gcsim/pkg/core/player"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
 	"github.com/genshinsim/gcsim/pkg/enemy"
 	"github.com/genshinsim/gcsim/pkg/modifier"
@@ -25,9 +26,8 @@ const (
 )
 
 var (
-	c4Ratio   = []float64{0, 0.5, 0.8, 1.5}
-	c6Buff    = []float64{0, 0.15, 0.35, 0.7}
-	c2BuffMod []float64
+	c4Ratio = []float64{0, 0.5, 0.8, 1.5}
+	c6Buff  = []float64{0, 0.15, 0.35, 0.7}
 )
 
 func (c *char) c1() {
@@ -37,33 +37,10 @@ func (c *char) c1() {
 	c.SetNumCharges(action.ActionSkill, 2)
 }
 
-func (c *char) c1EnhanceA1CB() info.AttackCBFunc {
-	if c.Base.Cons < 1 {
-		return nil
-	}
-
-	if c.Base.Ascension < 1 {
-		return nil
-	}
-
-	if c.Enlightened == character.EnlightenedNone {
-		return nil
-	}
-
-	if c.StatusIsActive(c1EnhanceA1ICDKey) {
-		return nil
-	}
-	c.AddStatus(c1EnhanceA1ICDKey, 0.5*60, true)
-	return c.a1cb()
-}
-
 func (c *char) c2() {
 	if c.Base.Cons < 2 {
 		return
 	}
-
-	c2BuffMod = make([]float64, attributes.EndStatType)
-	c2BuffMod[attributes.ATKP] = 0.20
 
 	c.a4Max = 18000
 	c.a4Ratio = 4
@@ -74,21 +51,18 @@ func (c *char) c2buff() {
 		return
 	}
 
+	m := attributes.Stats{attributes.ATKP: .20}
 	c.AddStatMod(character.StatMod{
 		Base:         modifier.NewBaseWithHitlag(c2Key, c2Dur),
 		AffectedStat: attributes.ATKP,
 		Amount: func() []float64 {
-			return c2BuffMod
+			return m[:]
 		},
 	})
 }
 
 func (c *char) c2PartyBuff() {
 	if c.Base.Cons < 2 {
-		return
-	}
-
-	if c.Enlightened == character.EnlightenedNone {
 		return
 	}
 
@@ -103,7 +77,7 @@ func (c *char) c2PartyBuff() {
 		if c.Index() == char.Index() {
 			continue
 		}
-		if c.Enlightened == character.EnlightenedNone {
+		if char.Enlightened.IsNone() {
 			continue
 		}
 		char.AddStatMod(character.StatMod{
@@ -116,52 +90,34 @@ func (c *char) c2PartyBuff() {
 	}
 }
 
-func (c *char) c4cb() func(a info.AttackCB) {
+func (c *char) c4cb() info.AttackCBFunc {
 	if c.Base.Cons < 4 {
 		return nil
 	}
-
+	ratio := c4Ratio[c.skillCounter]
+	used := false
 	return func(a info.AttackCB) {
-		if a.Target.Type() != info.TargettableEnemy {
+		if used || a.Target.Type() != info.TargettableEnemy {
 			return
 		}
-
+		used = true
+		if c.Enlightened.IsSome() && c.c4AdeptalAssistStacks > 0 && c.StatusIsActive(burstKey) {
+			c.c4AdeptalAssistStacks--
+			c.adeptalAssistStacks++
+			if c.adeptalAssistStacks == 1 {
+				for _, ch := range c.Core.Player.Chars() {
+					ch.AddStatus(player.XianyunAirborneBuff, c.StatusDuration(burstKey), false)
+				}
+			}
+		}
 		if c.StatusIsActive(c4Icd) {
 			return
 		}
-
 		c.Core.Player.Heal(info.HealInfo{
-			Caller:  c.Index(),
-			Target:  -1,
-			Message: "Mystery Millet Gourmet (C4)",
-			Src:     c4Ratio[c.skillCounter] * c.TotalAtk(),
-			Bonus:   c.Stat(attributes.Heal),
+			Caller: c.Index(), Target: -1, Message: "Mystery Millet Gourmet (C4)",
+			Src: ratio * c.TotalAtk(), Bonus: c.Stat(attributes.Heal),
 		})
-
 		c.AddStatus(c4Icd, c4IcdDur, true)
-	}
-}
-
-func (c *char) c4AddAdeptalAssistanceStacks() func(a info.AttackCB) {
-	if c.Base.Cons < 4 {
-		return nil
-	}
-
-	if c.Enlightened == character.EnlightenedNone {
-		return nil
-	}
-
-	return func(a info.AttackCB) {
-		if a.Target.Type() != info.TargettableEnemy {
-			return
-		}
-
-		if c.c4AdeptalAssistStacks == 0 {
-			return
-		}
-
-		c.adeptalAssistStacks++
-		c.c4AdeptalAssistStacks--
 	}
 }
 
@@ -186,10 +142,6 @@ func (c *char) c6mod(snap *info.Snapshot) {
 
 func (c *char) c6DefShredCB() info.AttackCBFunc {
 	if c.Base.Cons < 6 {
-		return nil
-	}
-
-	if c.Enlightened == character.EnlightenedNone {
 		return nil
 	}
 

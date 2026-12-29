@@ -13,22 +13,18 @@ import (
 )
 
 const (
-	a4ICDKey    = "xianyun-a4-icd"
-	a4WindowKey = "xianyun-a4-window"
-	a1Key       = "xianyun-a1"
-	a1Dur       = 20 * 60
+	a4ICDKey = "xianyun-a4-icd"
+	a1Key    = "xianyun-a1"
+	a1Dur    = 20 * 60
 )
 
 var a1Crit = []float64{0.0, 0.04, 0.06, 0.08, 0.10}
 
-// a1: For every enemy hit by Driftcloud Wave,
-// all party members gain 1 stack of Boost, lasting 20s, max 4 stacks.
-// Boost increases Plunge DMG's Crit Rate by 4%/6%/8%/10%,
-// each stack's duration is calculated independently.
+var a1CritDMG = []float64{0, .28, .32, .36, .40}
 
 func (c *char) a1() {
 	for i, char := range c.Core.Player.Chars() {
-		mCR := make([]float64, attributes.EndStatType)
+		buff := make([]float64, attributes.EndStatType)
 		char.AddAttackMod(character.AttackMod{
 			Base: modifier.NewBase("xianyun-a1-buff", -1),
 			Amount: func(atk *info.AttackEvent, t info.Target) []float64 {
@@ -39,8 +35,11 @@ func (c *char) a1() {
 				if stackCount == 0 {
 					return nil
 				}
-				mCR[attributes.CR] = a1Crit[stackCount]
-				return mCR
+				buff[attributes.CR] = a1Crit[stackCount]
+				if c.Enlightened.IsSome() {
+					buff[attributes.CD] = a1CritDMG[stackCount]
+				}
+				return buff
 			},
 		})
 	}
@@ -55,33 +54,26 @@ func (c *char) a1cb() info.AttackCBFunc {
 			return
 		}
 
-		for i, char := range c.Core.Player.Chars() {
-			idx := i
-			c.a1Buffer[idx] += 1
+		stacks := 1
+		if c.Base.Cons >= 1 && c.Enlightened.IsSome() && !c.StatusIsActive(c1EnhanceA1ICDKey) {
+			c.AddStatus(c1EnhanceA1ICDKey, 30, true)
+			stacks++
+		}
+		for idx, char := range c.Core.Player.Chars() {
+			c.a1Buffer[idx] += stacks
 			char.AddStatus(a1Key, a1Dur, true)
 			char.SetTag(a1Key, min(c.a1Buffer[idx], 4))
 			char.QueueCharTask(func() {
-				// tags currently aren't visible in the results UI
-				// the user can still access it using .char.tags.xianyun-a1
-				c.a1Buffer[idx] -= 1
+				c.a1Buffer[idx] -= stacks
 				char.SetTag(a1Key, min(c.a1Buffer[idx], 4))
 			}, a1Dur)
 		}
 	}
 }
 
-func (c *char) a4StartUpdate() {
-	if c.Base.Ascension < 4 {
-		return
-	}
-
-	c.a4src = c.Core.F
-	c.a4AtkUpdate(c.Core.F)()
-}
-
 func (c *char) a4AtkUpdate(src int) func() {
 	return func() {
-		if c.a4src != src {
+		if c.burstSrc != src || !c.StatusIsActive(burstKey) {
 			return
 		}
 		c.a4Atk = c.TotalAtk()
@@ -89,51 +81,40 @@ func (c *char) a4AtkUpdate(src int) func() {
 	}
 }
 
-// a4: When the Starwicker created by Stars Gather at Dusk has Adeptal Assistance stacks,
-// nearby active characters' Plunging Attack shockwave DMG will be increased by 200% of Xianyun's ATK.
-// The maximum DMG increase that can be achieved this way is 9000.
 func (c *char) a4() {
 	if c.Base.Ascension < 4 {
 		return
 	}
-
-	c.a4Max = 9000
-	c.a4Ratio = 2.0
-
+	c.a4Max, c.a4Ratio = 9000, 2
 	c.Core.Events.Subscribe(event.OnEnemyHit, func(args ...any) {
 		ae := args[1].(*info.AttackEvent)
-		if ae.Info.AttackTag != attacks.AttackTagPlunge {
+		if !c.a4Pending || ae.Info.AttackTag != attacks.AttackTagPlunge || ae.Info.ActorIndex != c.Core.Player.Active() {
 			return
 		}
-
-		// Collision has 0 durability. Don't buff collision damage
-		if ae.Info.Durability == 0 {
-			return
+		// OnApplyAttack runs once per shockwave, OnEnemyHit once per target.
+		c.a4Pending = false
+		active := c.Core.Player.ActiveChar()
+		if !active.StatusIsActive(a4ICDKey) {
+			active.AddStatus(a4ICDKey, 24, true)
+			active.SetTag(a4ICDKey, 0)
 		}
-
-		if !c.StatusIsActive(a4WindowKey) {
-			return
+		count := active.Tag(a4ICDKey)
+		if count > 0 {
+			if c.Enlightened.IsNone() || count >= 2 || c.adeptalAssistStacks == 0 {
+				return
+			}
+			c.starwickerAttack()
 		}
-
-		if c.StatusIsActive(a4ICDKey) {
-			return
-		}
-
-		// A4 cap
+		active.SetTag(a4ICDKey, count+1)
 		amt := min(c.a4Max, c.a4Ratio*c.a4Atk)
-
 		c.Core.Log.NewEvent("Xianyun A4 proc dmg add", glog.LogPreDamageMod, ae.Info.ActorIndex).
-			Write("atk", c.a4Atk).
-			Write("ratio", c.a4Ratio).
-			Write("addition", amt)
-
+			Write("atk", c.a4Atk).Write("ratio", c.a4Ratio).Write("addition", amt)
 		ae.Info.FlatDmg += amt
-		c.AddStatus(a4ICDKey, 0.4*60, true)
 	}, "xianyun-starwicker-hook")
 }
 
 func (c *char) enlightenedInit() {
-	if c.Enlightened != character.EnlightenedYang {
+	if c.Enlightened.IsNone() {
 		return
 	}
 
@@ -141,6 +122,9 @@ func (c *char) enlightenedInit() {
 }
 
 func (c *char) grandAccordShredCB() info.AttackCBFunc {
+	if !c.hasAccord {
+		return nil
+	}
 	return func(a info.AttackCB) {
 		if a.Target.Type() != info.TargettableEnemy {
 			return
@@ -158,17 +142,9 @@ func (c *char) grandAccordShredCB() info.AttackCBFunc {
 		ele := c.Core.Player.ActiveChar().Base.Element
 
 		e.AddResistMod(info.ResistMod{
-			Base:  modifier.NewBaseWithHitlag("xianyun-grand-accord-shred", 4.5*60),
+			Base:  modifier.NewBaseWithHitlag("xianyun-grand-accord-shred-"+ele.String(), 4.5*60),
 			Ele:   ele,
 			Value: -0.4,
 		})
 	}
-}
-
-func (c *char) grandAccordAddBurstDuration() int {
-	if c.StatusIsActive(keys.GrandAccordKey) {
-		return 4 * 60
-	}
-
-	return 0
 }

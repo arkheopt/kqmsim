@@ -1,4 +1,18 @@
 {
-  "lastSynced": "cd883c140532b6e026b4ba67489df405a135c68a",
-  "deferred": {}
+  "lastSynced": "90b17ee563aa92dede844a9ed1486760f68241d2",
+  "deferred": {
+    "internal/characters/hutao/asc.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/hutao/cons.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/hutao/skill.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/keqing/asc.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/keqing/cons.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/shenhe/shenhe.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/xiao/asc.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/xiao/burst.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/xiao/cons.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/xiao/plunge.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/xiao/skill.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/xiao/xiao.go": "cd883c140532b6e026b4ba67489df405a135c68a",
+    "internal/characters/yanfei/cons.go": "cd883c140532b6e026b4ba67489df405a135c68a"
+  }
 }
