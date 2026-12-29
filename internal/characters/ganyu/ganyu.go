@@ -43,9 +43,6 @@ func NewChar(s *core.Core, w *character.CharWrapper, p info.CharacterProfile) er
 		c.Enlightened = character.EnlightenedYang
 	}
 	c.giantInterval = p.Params["giant_interval"]
-	if c.giantInterval <= 0 {
-		c.giantInterval = 90
-	}
 
 	w.Character = &c
 

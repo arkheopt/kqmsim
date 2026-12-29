@@ -2,12 +2,14 @@ package simulation_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/genshinsim/gcsim/pkg/core"
 	"github.com/genshinsim/gcsim/pkg/core/action"
 	"github.com/genshinsim/gcsim/pkg/core/attributes"
 	"github.com/genshinsim/gcsim/pkg/core/event"
+	"github.com/genshinsim/gcsim/pkg/core/info"
 	"github.com/genshinsim/gcsim/pkg/core/keys"
 	"github.com/genshinsim/gcsim/pkg/core/player/character"
 	"github.com/genshinsim/gcsim/pkg/gcs/ast"
@@ -121,6 +123,13 @@ func TestGanyuShower(t *testing.T) {
 	for _, multi := range []bool{false, true} {
 		c := ganyuTeam(t, 0, 1, multi)
 		hits := liyueHits(c)
+		var impacts []int
+		cast := c.F
+		c.Events.Subscribe(event.OnEnemyDamage, func(args ...any) {
+			if args[1].(*info.AttackEvent).Info.Abil == "Celestial Shower (Giant Ice Shard)" {
+				impacts = append(impacts, c.F-cast-122)
+			}
+		}, "giant-shard-timing")
 		g, y := c.Player.ByIndex(0), c.Player.ByIndex(1)
 		if g.Charges(action.ActionSkill) != 2 {
 			t.Fatal("missing Accord charge")
@@ -151,7 +160,7 @@ func TestGanyuShower(t *testing.T) {
 		liyueNear(t, y.Stat(attributes.HydroP), hydro)
 		if multi {
 			h := hits["Celestial Shower"]
-			if len(h) != 50 {
+			if len(h) != 50 || len(impacts) != 0 {
 				t.Fatal("shards", len(h))
 			}
 			for i, a := range h {
@@ -159,10 +168,12 @@ func TestGanyuShower(t *testing.T) {
 			}
 		} else {
 			h := hits["Celestial Shower (Giant Ice Shard)"]
-			if len(h) != 10 {
-				t.Fatal("giants", len(h))
+			if !slices.Equal(impacts, []int{180, 450, 720}) || len(hits["Celestial Shower"]) != 0 {
+				t.Fatal("giant shard impact frames", impacts)
 			}
-			liyueNear(t, h[0].Info.Mult, 7.5888)
+			for _, a := range h {
+				liyueNear(t, a.Info.Mult, 7.5888)
+			}
 		}
 	}
 }

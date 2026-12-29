@@ -66,12 +66,16 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		Durability: 25,
 		Mult:       shower[c.TalentLvlBurst()],
 	}
-	interval := 18
+	const fallTime = 8
+	first, interval := 0, 18
 	if c.Enlightened.IsSome() && c.soloCryo {
 		ai.Abil = "Celestial Shower (Giant Ice Shard)"
 		ai.Mult = giantShower[c.TalentLvlBurst()]
 		ai.PoiseDMG = 80
-		interval = min(c.giantInterval, 900)
+		first, interval = 3*60-fallTime, 270
+		if c.giantInterval > 0 {
+			first, interval = 0, min(c.giantInterval, 900)
+		}
 	}
 	snap := c.Snapshot(&ai)
 
@@ -82,7 +86,7 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 		c.field = burstArea
 		c.fieldEnd = c.Core.F + 900
 	}, burstStart)
-	for i := 0; i < 900; i += interval {
+	for i := first; i < 900; i += interval {
 		shard := ai
 		if c.Enlightened.IsSome() && !c.soloCryo {
 			shard.Mult *= 1 + float64((i/180)*(c.TalentLvlBurst()+1))*.01
@@ -101,8 +105,7 @@ func (c *char) Burst(p map[string]int) (action.Info, error) {
 			} else {
 				pos = info.CalcRandomPointFromCenter(burstArea.Shape.Pos(), 0.5, 9.5, c.Core.Rand)
 			}
-			// deal dmg after a certain delay
-			c.Core.QueueAttackWithSnap(shard, snap, combat.NewCircleHitOnTarget(pos, nil, 2.5), 8)
+			c.Core.QueueAttackWithSnap(shard, snap, combat.NewCircleHitOnTarget(pos, nil, 2.5), fallTime)
 
 		}, i+burstStart)
 	}
