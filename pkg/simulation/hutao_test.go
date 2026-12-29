@@ -359,3 +359,55 @@ func TestHuTaoN4CWalk(t *testing.T) {
 	ca := s.hits["Charge Attack"][0]
 	s.near(ca.Info.FlatDmg, 4*ca.Snapshot.Stats.TotalATK())
 }
+
+func TestHuTaoWalkCancel(t *testing.T) {
+	for _, tc := range []struct {
+		combo, walk string
+		delay       int
+	}{
+		{"attack:2", "walk", 0},
+		{"attack:2", "walk[f=5]", 5},
+		{"attack:2, charge", "walk", 0},
+		{"attack:2, charge", "walk[f=3]", 3},
+		{"skill", "walk", 1},
+	} {
+		t.Run(tc.combo+"-"+tc.walk, func(t *testing.T) {
+			prefix := "hutao skill, "
+			if tc.combo == "skill" {
+				prefix = "hutao "
+			}
+			s := newTao(t, 1, 1, 1, 1, prefix+tc.combo+", "+tc.walk+", attack:2, charge, dash; wait(60);")
+			walk, next := -1, -1
+			s.Events.Subscribe(event.OnActionExec, func(args ...any) {
+				switch args[1].(action.Action) {
+				case action.ActionWalk:
+					walk = s.F
+				case action.ActionAttack:
+					if walk >= 0 && next < 0 {
+						next = s.F
+					}
+				}
+			}, "hutao-walk-test")
+			if _, err := s.sim.Run(); err != nil {
+				t.Fatal(err)
+			}
+			if walk < 0 || next-walk != tc.delay {
+				t.Fatalf("walk at %d, next attack at %d, want delay %d", walk, next, tc.delay)
+			}
+			if tc.combo == "skill" {
+				return
+			}
+			wantCA := 1
+			if tc.combo == "attack:2, charge" {
+				wantCA = 2
+			}
+			if len(s.hits["Normal 0"]) != 2 || len(s.hits["Normal 1"]) != 2 || len(s.hits["Charge Attack"]) != wantCA {
+				t.Fatal("walk cancel did not preserve hits and reset the chain")
+			}
+			if tc.combo == "attack:2" {
+				ca := s.hits["Charge Attack"][0]
+				s.near(ca.Info.FlatDmg, 4*ca.Snapshot.Stats.TotalATK())
+			}
+		})
+	}
+}

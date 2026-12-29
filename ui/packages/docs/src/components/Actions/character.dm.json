@@ -2380,7 +2380,7 @@
     },
     {
       "ability": "walk",
-      "note": "Walk cancels after normals, charged attacks, skill and burst use estimated recovery frames based on the next normal. Override with character params walk_n1 through walk_n6, walk_ca, walk_pp_ca, walk_e and walk_q.",
+      "note": "After a normal or charged attack, walk resets the chain and allows N1 on the same frame. Use walk[f=1] to add one frame. Estimated cancel timings can be overridden with walk_n1 through walk_n6, walk_ca, walk_pp_ca, walk_e and walk_q.",
       "invalid": false
     },
     {

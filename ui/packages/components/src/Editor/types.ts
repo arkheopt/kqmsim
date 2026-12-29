@@ -13,7 +13,21 @@ export interface TeamComposerCharacterSource {
 	imported?: ImportedCharacterOption[];
 }
 
+export type CompletionSource = (
+	text: string,
+	cursor: number,
+	mode: "hint" | "manual",
+) => Promise<
+	Array<{
+		label: string;
+		insert: string;
+		replace?: { before: number; after: number };
+		kind: string;
+	}>
+>;
+
 export interface EditorProps {
+	completions?: CompletionSource;
 	config: string;
 	setConfig: (v: string) => void;
 	error: string | null;
@@ -50,6 +64,7 @@ export const defaultEditorPrefs: EditorPrefs = {
 };
 
 export interface AceEditorWrapperProps {
+	completions?: CompletionSource;
 	cfg: string;
 	selectionRef?: EditorProps["selectionRef"];
 	onChange: (v: string) => void;

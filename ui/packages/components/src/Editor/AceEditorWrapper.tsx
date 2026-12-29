@@ -16,9 +16,13 @@ import "ace-builds/src-noconflict/theme-twilight";
 import "ace-builds/src-noconflict/theme-xcode";
 //gcsim specific module
 import "./mode-gcsim.dm.js";
+import type { Ace } from "ace-builds";
+import { useEffect, useState } from "react";
+import { attachCompletions } from "./attachCompletions";
 import type { AceEditorWrapperProps } from "./types.js";
 
 export function AceEditorWrapper({
+	completions,
 	cfg,
 	selectionRef,
 	onChange,
@@ -27,10 +31,15 @@ export function AceEditorWrapper({
 	fontSize = 14,
 	theme = "tomorrow_night",
 }: AceEditorWrapperProps) {
+	const [ace, setAce] = useState<Ace.Editor>();
+	useEffect(() => {
+		if (ace && completions) return attachCompletions(ace, completions);
+	}, [ace, completions]);
 	return (
 		<AceEditor
 			mode="gcsim"
 			onLoad={(editor) => {
+				setAce(editor);
 				if (!selectionRef) return;
 				selectionRef.current = () => {
 					const range = editor.getSelectionRange();
@@ -63,6 +72,10 @@ export function AceEditorWrapper({
 			}}
 			setOptions={{
 				maxLines: maxLines,
+				// Ace sizes a short document from committed lines, excluding inline widgets.
+				minLines: completions
+					? Math.min(maxLines, cfg.split("\n").length + 7)
+					: 1,
 				fontSize: fontSize,
 				tabSize: 2,
 				highlightActiveLine: false,

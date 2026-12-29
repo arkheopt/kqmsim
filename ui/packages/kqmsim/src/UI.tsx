@@ -22,11 +22,14 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DropdownMenuItem,
+	Label,
+	Switch,
 } from "@gcsim/primitives";
 import type { Executor, ExecutorSupplier, Sample } from "@gcsim/types";
 import { useLocalStorage } from "@gcsim/utils";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAutocomplete } from "./autocomplete/useAutocomplete";
 import { teamCharacters } from "./characters";
 import { downloadSample } from "./downloadSample";
 import { ComparisonDialog, FinalWait } from "./EquipmentCompare";
@@ -50,6 +53,10 @@ function Workspace({ settings }: { settings: ReactNode }) {
 	const { t } = useTranslation();
 	const { exec, isReady, busy, run, cancel } = useExecutor();
 	const { result: data, error } = useRunResult();
+	const [autocomplete, setAutocomplete] = useLocalStorage(
+		"gcsl-autocomplete",
+		true,
+	);
 	const [config, setConfig] = useLocalStorage("cfg", "");
 	const [incomingConfig, setIncomingConfig] = useState(() => {
 		const value = new URLSearchParams(window.location.hash.slice(1)).get(
@@ -62,6 +69,7 @@ function Workspace({ settings }: { settings: ReactNode }) {
 		defaultEditorPrefs,
 	);
 	const [tab, setTab] = useState("simulator");
+	const completions = useAutocomplete(tab === "simulator", autocomplete);
 	const selectionRef = useRef<(() => [number, number]) | null>(null);
 	const [comparison, setComparison] = useState<
 		"equipment" | [number, number]
@@ -151,6 +159,7 @@ function Workspace({ settings }: { settings: ReactNode }) {
 			)}
 			{tab === "simulator" && (
 				<Editor
+					completions={completions}
 					config={config}
 					setConfig={setConfig}
 					parsedTeam={parsedTeam}
@@ -183,6 +192,17 @@ function Workspace({ settings }: { settings: ReactNode }) {
 					}
 					settings={
 						<div className="flex flex-wrap gap-2">
+							<div
+								className="flex items-center gap-2"
+								title="Ctrl + Space always opens autocomplete"
+							>
+								<Switch
+									id="gcsl-autocomplete"
+									checked={autocomplete}
+									onCheckedChange={setAutocomplete}
+								/>
+								<Label htmlFor="gcsl-autocomplete">Auto hints</Label>
+							</div>
 							<Button variant="outline" onClick={() => setSettingsOpen(true)}>
 								Settings
 							</Button>

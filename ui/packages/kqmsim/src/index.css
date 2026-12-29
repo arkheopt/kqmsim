@@ -51,6 +51,11 @@
   background: var(--g-surface-3);
 }
 
+.sim-main .ace-tomorrow-night .ace_ghost_text {
+  color: #9fbfd4;
+  opacity: 0.92;
+}
+
 .sim-main .ace-tomorrow-night .ace_comment {
   color: var(--g-text-mute);
 }

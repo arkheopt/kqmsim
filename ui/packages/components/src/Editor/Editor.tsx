@@ -18,6 +18,7 @@ import {
 } from "./types";
 
 export const Editor = ({
+	completions,
 	config,
 	setConfig,
 	error,
@@ -119,6 +120,7 @@ export const Editor = ({
 			) : null}
 
 			<AceEditorWrapper
+				completions={completions}
 				cfg={config}
 				selectionRef={selectionRef}
 				onChange={setConfig}
