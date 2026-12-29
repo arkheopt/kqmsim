@@ -150,7 +150,7 @@ func (e *Eval) evalWhileStmt(w *ast.WhileStmt, env *Env) (Obj, error) {
 		}
 
 		// execute block
-		res, err := e.evalBlock(w.WhileBlock, env)
+		res, err := e.evalNode(w.WhileBlock, env)
 		if err != nil {
 			return nil, err
 		}
@@ -182,7 +182,7 @@ func (e *Eval) evalForStmt(f *ast.ForStmt, env *Env) (Obj, error) {
 		}
 
 		// execute block
-		res, err := e.evalBlock(f.Body, scope)
+		res, err := e.evalNode(f.Body, scope)
 		if err != nil {
 			return nil, err
 		}

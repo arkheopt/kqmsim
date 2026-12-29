@@ -13,10 +13,11 @@ import (
 )
 
 type Eval struct {
-	Core *core.Core
-	AST  ast.Node
-	Log  *log.Logger
-	file *ast.File
+	TraceStatement func(ast.Node) func()
+	Core           *core.Core
+	AST            ast.Node
+	Log            *log.Logger
+	file           *ast.File
 
 	next chan bool         // wait on this before continuing
 	work chan *action.Eval // send work to this chan
@@ -307,7 +308,16 @@ func (c *ctrl) Inspect() string {
 }
 func (c *ctrl) Typ() ObjTyp { return typCtr }
 
-func (e *Eval) evalNode(n ast.Node, env *Env) (Obj, error) {
+func (e *Eval) evalNode(n ast.Node, env *Env) (result Obj, err error) {
+	if e.TraceStatement != nil {
+		if finish := e.TraceStatement(n); finish != nil {
+			defer func() {
+				if err == nil {
+					finish()
+				}
+			}()
+		}
+	}
 	switch v := n.(type) {
 	case ast.Expr:
 		return e.evalExpr(v, env)

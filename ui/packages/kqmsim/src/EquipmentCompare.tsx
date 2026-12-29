@@ -357,6 +357,7 @@ export function ComparisonDialog({ config, team, onApply, selection }: Props) {
 						<>
 							<ComboEditor
 								config={config}
+								paused={!!progress}
 								value={combos}
 								onChange={(next) => {
 									setCombos(next);

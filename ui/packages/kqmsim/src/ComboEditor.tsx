@@ -1,5 +1,7 @@
 import { Button } from "@gcsim/primitives";
 import { type ClipboardEvent, useRef, useState } from "react";
+import type { Timing } from "./comboTiming.worker";
+import { useComboTiming } from "./useComboTiming";
 
 type Variant = { id: number; label: string; code: string };
 type Selection = [number, number];
@@ -51,14 +53,47 @@ function parseCombos(text: string) {
 	}));
 }
 
+const seconds = new Intl.NumberFormat("es-ES", {
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 2,
+});
+
+function TimingPreview({ result }: { result?: Timing }) {
+	if (!result)
+		return <span className="text-g-sm text-g-ink-dim">Measuring…</span>;
+	if ("error" in result)
+		return (
+			<span className="text-g-sm text-g-danger break-words">
+				Timing unavailable · {result.error}
+			</span>
+		);
+	const format = (frames: number) => seconds.format(frames / result.count / 60);
+	return (
+		<div className="flex flex-wrap gap-x-4 text-g-sm tabular-nums text-g-ink-dim">
+			<span>
+				Rotation{" "}
+				<strong className="text-g-ink">{format(result.rotation)} s</strong>
+			</span>
+			<span>
+				Block <strong className="text-g-ink">{format(result.block)} s</strong>
+			</span>
+			<span>
+				{result.count} {result.count === 1 ? "rotation" : "rotations"}
+			</span>
+		</div>
+	);
+}
+
 const field =
 	"w-full rounded-g-input border border-g-line bg-g-canvas px-3 py-2 text-g-ink";
 export function ComboEditor({
 	config,
+	paused,
 	value,
 	onChange,
 }: {
 	config: string;
+	paused: boolean;
 	value: Combos;
 	onChange: (next: Combos) => void;
 }) {
@@ -67,6 +102,7 @@ export function ComboEditor({
 	const [start, end] = value.range;
 	const block = config.slice(start, end);
 	const selecting = !block.trim();
+	const timings = useComboTiming(config, value, paused);
 	const [warning, setWarning] = useState(false);
 	const update = (patch: Partial<Combos>) => onChange({ ...value, ...patch });
 	function select() {
@@ -154,6 +190,15 @@ export function ComboEditor({
 					{block}
 				</pre>
 			)}
+			{!selecting && (
+				<>
+					<TimingPreview result={timings.get(block)} />
+					<p className="text-g-sm text-g-ink-dim">
+						Average times per rotation from one simulation before optimization
+						and auto wait.
+					</p>
+				</>
+			)}
 			<div className="flex flex-wrap justify-between gap-2">
 				<label>
 					<input
@@ -220,6 +265,9 @@ export function ComboEditor({
 							onPaste={(event) => paste(event, i)}
 							onChange={(e) => edit({ code: e.target.value })}
 						/>
+						{!selecting && v.code.trim() && (
+							<TimingPreview result={timings.get(v.code)} />
+						)}
 					</div>
 				);
 			})}
