@@ -139,6 +139,7 @@ const (
 	Noelle                        // noelle
 	Odette                        // odette
 	Ororon                        // ororon
+	Pingmo                        // pingmo
 	Prune                         // prune
 	Qiqi                          // qiqi
 	RaidenShogun                  // raidenshogun
@@ -280,6 +281,7 @@ var _CharNames = [...]string{
 	"noelle",
 	"odette",
 	"ororon",
+	"pingmo",
 	"prune",
 	"qiqi",
 	"raidenshogun",
@@ -421,6 +423,7 @@ var _CharValues = [...]Char{
 	Noelle,
 	Odette,
 	Ororon,
+	Pingmo,
 	Prune,
 	Qiqi,
 	RaidenShogun,

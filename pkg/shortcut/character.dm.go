@@ -142,6 +142,8 @@ var CharNameToKey = map[string]keys.Char{
 	"odette":                  keys.Odette,
 	"ororon":                  keys.Ororon,
 	"olorun":                  keys.Ororon,
+	"pingmo":                  keys.Pingmo,
+	"madameping":              keys.Pingmo,
 	"prune":                   keys.Prune,
 	"qiqi":                    keys.Qiqi,
 	"raidenshogun":            keys.RaidenShogun,

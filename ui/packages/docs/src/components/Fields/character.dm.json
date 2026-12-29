@@ -243,6 +243,28 @@
       "desc": "Current number of A1 stacks on Odette"
     }
   ],
+  "pingmo": [
+    {
+      "field": ".pingmo.accord",
+      "desc": "Whether Pingmo has Accord."
+    },
+    {
+      "field": ".pingmo.cleansing",
+      "desc": "Cleansing stacks on the active character."
+    },
+    {
+      "field": ".pingmo.enigmas",
+      "desc": "Available Enigmas."
+    },
+    {
+      "field": ".pingmo.epiphany",
+      "desc": "Whether Sub-Space Epiphany is active."
+    },
+    {
+      "field": ".pingmo.panorama",
+      "desc": "Whether Preserved Panorama is active."
+    }
+  ],
   "shikanoinheizou": [
     {
       "field": ".heizou.declension",

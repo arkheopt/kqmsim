@@ -99,6 +99,7 @@ var avatarMap = map[string]string{
 	"noelle":            "UI_AvatarIcon_Noel",
 	"odette":            "UI_AvatarIcon_Odette",
 	"ororon":            "UI_AvatarIcon_Olorun",
+	"pingmo":            "UI_AvatarIcon_Pingmo",
 	"prune":             "UI_AvatarIcon_Prune",
 	"qiqi":              "UI_AvatarIcon_Qiqi",
 	"raidenshogun":      "UI_AvatarIcon_Shougun",

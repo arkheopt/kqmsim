@@ -20,7 +20,7 @@ import (
 
 func liyueTeam(t *testing.T, cons, enabled int, names ...string) (*core.Core, map[string][]info.AttackEvent) {
 	t.Helper()
-	weapons := map[string]string{"xiao": "blacktassel", "keqing": "dullblade", "chongyun": "wastergreatsword", "zhongli": "blacktassel", "yelan": "huntersbow", "ganyu": "huntersbow", "diona": "huntersbow"}
+	weapons := map[string]string{"pingmo": "blacktassel", "xiao": "blacktassel", "keqing": "dullblade", "chongyun": "wastergreatsword", "zhongli": "blacktassel", "yelan": "huntersbow", "ganyu": "huntersbow", "diona": "huntersbow"}
 	var raw string
 	for _, name := range names {
 		raw += fmt.Sprintf("%s char lvl=90/90 cons=%d talent=10,10,10;\n%s add weapon=%q refine=1 lvl=1/20;\n", name, cons, name, weapons[name])

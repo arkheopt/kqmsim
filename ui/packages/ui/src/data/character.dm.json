@@ -1631,6 +1631,23 @@
         "burst_energy_cost": 60
       }
     },
+    "pingmo": {
+      "id": 10000142,
+      "sub_id": 14201,
+      "key": "pingmo",
+      "rarity": "QUALITY_ORANGE",
+      "body": "BODY_LADY",
+      "region": "ASSOC_TYPE_LIYUE",
+      "element": "Water",
+      "weapon_class": "WEAPON_POLE",
+      "icon_name": "UI_AvatarIcon_Pingmo",
+      "skill_details": {
+        "skill": 11422,
+        "burst": 11425,
+        "attack": 11421,
+        "burst_energy_cost": 55
+      }
+    },
     "prune": {
       "id": 10000132,
       "sub_id": 13201,

@@ -87,6 +87,7 @@ import (
 	_ "github.com/genshinsim/gcsim/internal/characters/noelle"
 	_ "github.com/genshinsim/gcsim/internal/characters/odette"
 	_ "github.com/genshinsim/gcsim/internal/characters/ororon"
+	_ "github.com/genshinsim/gcsim/internal/characters/pingmo"
 	_ "github.com/genshinsim/gcsim/internal/characters/prune"
 	_ "github.com/genshinsim/gcsim/internal/characters/qiqi"
 	_ "github.com/genshinsim/gcsim/internal/characters/raiden"

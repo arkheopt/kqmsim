@@ -1,0 +1,60 @@
+use: pipeline
+kind: character
+name: pingmo
+shortcuts:
+  - madameping
+
+override:
+  id: 10000142
+  icd_group:
+    PingmoGadget:
+      name: Pingmo_GadgetAttack
+      timer: 1.5
+      durability: [1, 0, 1, 0]
+      damage: [1, 1, 1, 1]
+
+combat:
+  icd_groups: [PingmoGadget]
+  icd_tags: [PingmoGadget]
+
+talents:
+  - attack:
+      - attack(1-Hit DMG)
+      - attack(2-Hit DMG)
+      - attack(3-Hit DMG)
+      - attack(4-Hit DMG)
+      - attack(5-Hit DMG)
+  - charge: attack(Charged Attack DMG)
+  - plunge: attack(Plunge DMG)
+  - lowPlunge: attack(Low/High Plunge DMG)
+  - highPlunge: attack(Low/High Plunge DMG|1)
+  - skill: skill(Skill DMG)
+  - cleansingActive: skill(Normal/Charged/Plunging Attack DMG Bonus)
+  - cleansingOffField: skill(Off-Field Elemental Skill or Elemental Burst DMG Increase)
+  - burst: burst(Skill DMG)
+  - lotus: burst(Lake Lotus DMG)
+  - pavilion: burst(Mountain Pavilion DMG)
+  - zithersong: burst(Arbored Zithersong DMG)
+
+docs:
+  fields:
+    .pingmo.cleansing: Cleansing stacks on the active character.
+    .pingmo.enigmas: Available Enigmas.
+    .pingmo.panorama: Whether Preserved Panorama is active.
+    .pingmo.epiphany: Whether Sub-Space Epiphany is active.
+    .pingmo.accord: Whether Pingmo has Accord.
+  frames:
+abilities:
+  - name: attack
+    note: Normal, charged and plunge timings are provisional.
+  - name: charge
+  - name: low_plunge
+    params:
+      collision: Set to 1 to include collision damage.
+  - name: high_plunge
+    params:
+      collision: Set to 1 to include collision damage.
+  - name: skill
+    note: Provisional hit at frame 31, burst cancel at frame 42.
+  - name: burst
+    note: Provisional hit at frame 102, swap at frame 114.

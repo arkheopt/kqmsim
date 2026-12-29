@@ -70,6 +70,7 @@ const (
 	ICDTagOdetteDanceDuo
 	ICDTagOroronElmentalBurst
 	ICDTagOverloadDamage
+	ICDTagPingmoGadget
 	ICDTagQiqiElementalArt
 	ICDTagSandroneBeam
 	ICDTagSandroneExtraAttackLaser

@@ -214,6 +214,8 @@ ace.define(
         'odette',
         'ororon',
         'olorun',
+        'pingmo',
+        'madameping',
         'prune',
         'qiqi',
         'raidenshogun',

@@ -1722,6 +1722,18 @@
       "desc": "Travel time of bounce between targets in frames. Default: 10."
     }
   ],
+  "pingmo": [
+    {
+      "ability": "low_plunge",
+      "param": "collision",
+      "desc": "Set to 1 to include collision damage."
+    },
+    {
+      "ability": "high_plunge",
+      "param": "collision",
+      "desc": "Set to 1 to include collision damage."
+    }
+  ],
   "prune": [
     {
       "ability": "low_plunge",
