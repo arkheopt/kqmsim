@@ -101,10 +101,6 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 				snap.Stats[attributes.CD] += 1
 			}
 			enhanced := c.hasAccord && c.soloCryo && c.consumeLotus()
-			extra := c.codexStacks > 0
-			if extra {
-				c.codexStacks--
-			}
 			// A1:
 			// After firing a Frostflake Arrow, the CRIT Rate of subsequent Frostflake Arrows
 			// and their resulting bloom effects is increased by 20% for 5s.
@@ -119,6 +115,24 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 			}
 
 			c1cb := c.c1()
+			area := combat.NewCircleHitOnTarget(c.Core.Combat.PrimaryTarget(), nil, 5)
+			var codex info.AttackCBFunc
+			if c.codexStacks > 0 {
+				extra := ai
+				extra.Abil = codexName
+				extra.Mult = 3 * ffb[c.TalentLvlAttack()]
+				extra.PoiseDMG = 30
+				extra.HitWeakPoint = false
+				used := false
+				codex = func(hit info.AttackCB) {
+					if used || hit.Target.Type() != info.TargettableEnemy || c.codexStacks == 0 {
+						return
+					}
+					used = true
+					c.codexStacks--
+					c.Core.QueueAttackWithSnap(extra, snap, area, 36, c1cb)
+				}
+			}
 			c.Core.QueueAttackWithSnap(
 				ai,
 				snap,
@@ -131,6 +145,7 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 				),
 				travel,
 				c1cb,
+				codex,
 			)
 
 			ai.Abil = bloomName
@@ -139,14 +154,7 @@ func (c *char) Aimed(p map[string]int) (action.Info, error) {
 				ai.Mult *= 4
 			}
 			ai.HitWeakPoint = false
-			area := combat.NewCircleHitOnTarget(c.Core.Combat.PrimaryTarget(), nil, 5)
 			c.Core.QueueAttackWithSnap(ai, snap, area, travel+18, c1cb)
-			if extra {
-				ai.Abil = codexName
-				ai.Mult = 3 * ffb[c.TalentLvlAttack()]
-				ai.PoiseDMG = 30
-				c.Core.QueueAttackWithSnap(ai, snap, area, travel+18, c1cb)
-			}
 
 			// first shot/bloom do not benefit from a1
 			c.a1Expiry = c.Core.F + 60*5

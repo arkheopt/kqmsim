@@ -119,6 +119,49 @@ func TestGanyuLotus(t *testing.T) {
 	}
 }
 
+func TestGanyuCodexTiming(t *testing.T) {
+	c := ganyuTeam(t, 1, 1, true)
+	g := c.Player.ByIndex(0)
+	hits := liyueHits(c)
+	check := func(stacks, arrows, blooms, extra int) {
+		t.Helper()
+		got, err := g.Condition([]string{"codex-stacks"})
+		if err != nil || got != stacks || len(hits["Frostflake Arrow"]) != arrows ||
+			len(hits["Frostflake Arrow Bloom"]) != blooms || len(hits["Frostflake Arrow Bloom (Sagefrost Codex)"]) != extra {
+			t.Fatalf("frame %d: stacks %v, arrows %d, blooms %d, extra %d", c.F, got,
+				len(hits["Frostflake Arrow"]), len(hits["Frostflake Arrow Bloom"]), len(hits["Frostflake Arrow Bloom (Sagefrost Codex)"]))
+		}
+	}
+	if _, err := g.Skill(nil); err != nil {
+		t.Fatal(err)
+	}
+	advance(t, c, 30)
+	if _, err := g.Aimed(nil); err != nil {
+		t.Fatal(err)
+	}
+	advance(t, c, 112)
+	target := c.Combat.PrimaryTarget()
+	pos := target.Pos()
+	target.SetPos(info.Point{X: 40})
+	advance(t, c, 1)
+	target.SetPos(pos)
+	advance(t, c, 36)
+	check(1, 0, 1, 0)
+	if _, err := g.Aimed(nil); err != nil {
+		t.Fatal(err)
+	}
+	advance(t, c, 112)
+	check(1, 0, 1, 0)
+	advance(t, c, 1)
+	check(0, 1, 1, 0)
+	advance(t, c, 18)
+	check(0, 1, 2, 0)
+	advance(t, c, 17)
+	check(0, 1, 2, 0)
+	advance(t, c, 1)
+	check(0, 1, 2, 1)
+}
+
 func TestGanyuShower(t *testing.T) {
 	for _, multi := range []bool{false, true} {
 		c := ganyuTeam(t, 0, 1, multi)
@@ -145,7 +188,16 @@ func TestGanyuShower(t *testing.T) {
 		if _, err := g.Burst(nil); err != nil {
 			t.Fatal(err)
 		}
-		advance(t, c, 120)
+		advance(t, c, 5)
+		if len(hits["Celestial Shower (0 dmg)"]) != 0 {
+			t.Fatal("early burst hit")
+		}
+		advance(t, c, 1)
+		opening := hits["Celestial Shower (0 dmg)"]
+		if len(opening) != 1 || opening[0].Info.Element != attributes.Physical || opening[0].Info.Mult != 0 {
+			t.Fatal("missing physical zero-damage hit at frame 6")
+		}
+		advance(t, c, 114)
 		liyueNear(t, g.Stat(attributes.CryoP), cryo)
 		advance(t, c, 15)
 		liyueNear(t, g.Stat(attributes.CryoP)-cryo, .4)

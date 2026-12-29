@@ -55,6 +55,15 @@ func init() {
 }
 
 func (c *char) Burst(p map[string]int) (action.Info, error) {
+	opening := info.AttackInfo{
+		ActorIndex: c.Index(),
+		Abil:       "Celestial Shower (0 dmg)",
+		AttackTag:  attacks.AttackTagNone,
+		ICDTag:     attacks.ICDTagNone,
+		Element:    attributes.Physical,
+		PoiseDMG:   400,
+	}
+	c.Core.QueueAttack(opening, combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 3), 6, 6)
 	ai := info.AttackInfo{
 		ActorIndex: c.Index(),
 		Abil:       "Celestial Shower",

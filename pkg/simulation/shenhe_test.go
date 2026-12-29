@@ -271,7 +271,7 @@ func TestShenheGanyu(t *testing.T) {
 		if _, err := g.Aimed(nil); err != nil {
 			t.Fatal(err)
 		}
-		advance(t, s.Core, 140)
+		advance(t, s.Core, 149)
 		if len(s.hits) != 3 {
 			t.Fatalf("expected three hits, got %d", len(s.hits))
 		}
